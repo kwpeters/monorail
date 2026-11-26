@@ -35,8 +35,8 @@ export function describeRaceResult(result: RaceResult, viewerTeam: TeamIndex): s
 /**
  * Gets the team that won a race.
  * @param result - The race's result
- * @returns The team that completed the trip, or was farthest ahead when the
- * no team could play another card; none for a tie
+ * @returns The team that completed the trip, or was farthest ahead when
+ * no team could play another card (see `describeRaceResult()`); none for a tie
  */
 export function raceWinner(result: RaceResult): Option<TeamIndex> {
     const { outcome } = result;

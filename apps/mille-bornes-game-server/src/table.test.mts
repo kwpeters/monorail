@@ -163,11 +163,13 @@ function turnGame(annKind: SeatKind, annHand: ReadonlyArray<Card>): Game {
 
 // Ann (human, rolling at 650) holds a 25 and a 75; Bob (a robot) needs a Roll and
 // holds only a Spare Tire.  Once Ann has driven the 25, nobody can do more than
-// discard, though both still hold cards.
-function deadAfterDrive(): Game {
+// discard, though both still hold cards.  With a draw pile of one card Bob
+// draws it first, and the race ends after that draw.
+function deadAfterDrive(drawPile: ReadonlyArray<Card> = []): Game {
     return buildGame({
         config: oneOnOne("Human", "Robot"),
         hands:  [[Card.dist25, Card.dist75], [Card.spareTire]],
+        drawPile,
         zones:  [
             {
                 ...rolling,
@@ -529,6 +531,22 @@ describe("Table", () => {
                     h.clock.advance(20000);
                     expect(eventTypes(h.updates[1])).toContain("RaceDealt");
                     expect(h.table.game.raceNumber).toEqual(2);
+                });
+
+
+                it("ends a race right after the last card is drawn, with only the next-race timer left", () => {
+                    const h = harness(deadAfterDrive([Card.dist75]));
+
+                    h.table.submit(ann, drive25).throwIfFailed();
+
+                    expect(h.table.game.phase.kind).toEqual("RaceOver");
+                    expect(h.table.game.drawPile).toEqual([]);
+                    expect(h.table.game.players.map((p) => p.hand.length)).toEqual([1, 2]);
+                    expect(eventTypes(h.updates[0]))
+                    .toEqual(["DistancePlayed", "TurnStarted", "CardDrawn", "RaceEnded"]);
+                    expect(h.clock.pendingCount()).toEqual(1);
+                    expect(h.table.timer())
+                    .toEqual(new SomeOption<VisibleTimer>({ kind: "NextRace", remainingMs: 20000 }));
                 });
 
 

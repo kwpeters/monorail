@@ -1,10 +1,13 @@
 import { Card } from "@repo/mille-bornes-core/card";
-import { zoneMiles } from "@repo/mille-bornes-core/drivingZone";
+import { newZone, zoneMiles } from "@repo/mille-bornes-core/drivingZone";
 import type { PlayerView } from "@repo/mille-bornes-core/view";
 import { describe, expect, it } from "vitest";
 import type { EventBatch } from "../state/screenStore.mjs";
-import { annPlays, bobDrivesToAnn, midRace, viewOf } from "../testing/engineBatches.mjs";
+import {
+    annPlays, bobDrivesToAnn, bobId, midRace, seenBy, setUp, viewOf
+} from "../testing/engineBatches.mjs";
 import { team, withPhase } from "../testing/viewFixtures.mjs";
+import { rollingZone } from "../testing/zoneFixtures.mjs";
 import {
     arrive, drawnSlots, land, reveal, revealStep, shownTable, snapAll, startBatch, stillDrawing,
     type ShownTable
@@ -110,6 +113,55 @@ describe("shownTable", () => {
             } as const;
             const over = withPhase(drove.view, { kind: "RaceOver", result });
             expect(arrive(shownTable(start, []), [b1], over, false).view).toBe(over);
+        });
+
+    });
+
+
+    describe("a batch that draws the last card and ends the race", () => {
+
+        // Bob discards his 75; Ann draws the last card, a 75 that nobody can
+        // play (Ann is at 650 of 700, Bob needs a Roll), so the race ends in
+        // the same batch: CardDiscarded, TurnStarted, CardDrawn, RaceEnded.
+        const before = {
+            ...setUp(
+                [Card.spareTire],
+                [Card.dist75, Card.gasoline],
+                [rollingZone([Card.dist200, Card.dist200, Card.dist100, Card.dist100, Card.dist50]), newZone()]
+            ),
+            drawPile: [Card.dist75],
+        };
+        const seen = seenBy(
+            { ...before, phase: { kind: "Turn", player: bobId } },
+            "Bob",
+            { type: "Discard", card: Card.dist75 },
+            "Ann"
+        );
+        const batch: EventBatch = { id: 1, events: seen.events };
+
+
+        it("is the draw and the end of the race, with the card shown to the drawer", () => {
+            expect(seen.events.map((e) => e.type))
+            .toEqual(["CardDiscarded", "TurnStarted", "CardDrawn", "RaceEnded"]);
+            expect(seen.events.find((e) => e.type === "CardDrawn"))
+            .toEqual({ type: "CardDrawn", player: seen.view.me.id, card: Card.dist75 });
+            expect(seen.view.phase.kind).toBe("RaceOver");
+        });
+
+
+        it("shows the live view at once and hides no drawn card", () => {
+            const t = arrive(shownTable(seen.before, []), [batch], seen.view, false);
+            expect(t.view).toBe(seen.view);
+            expect(t.queue).toEqual([]);
+            expect(stillDrawing(t)).toEqual([]);
+            expect(stillDrawing(startBatch(t, 1))).toEqual([]);
+        });
+
+
+        it("still flies the drawn card from the draw pile to the hand", () => {
+            const steps = stepsForBatch(seen.events, seen.view);
+            expect(steps.some((st) => st.kind === "Fly" && st.from.kind === "DrawPile" && st.to.kind === "Hand"))
+            .toBe(true);
         });
 
     });
