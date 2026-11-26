@@ -45,16 +45,21 @@ function drawCard(g: Game, index: number, events: ReadonlyArray<GameEvent>): App
 
 /**
  * Starts a player's turn: the player draws the top card of the draw pile,
- * unless it is empty.
+ * unless it is empty.  When the draw takes the last card and leaves a dead
+ * position (see `isDeadPosition()`), the race ends at once as Exhausted, so
+ * nobody has to make a pointless discard.
  * @param g - The game
  * @param index - The index in `g.players` of the player whose turn starts
  * @param events - The events so far; the new ones are appended
- * @returns The game on the player's turn and the events
+ * @returns The game on the player's turn, or the finished race, and the events
  */
 function startTurn(g: Game, index: number, events: ReadonlyArray<GameEvent>): Applied {
     const player = g.players[index]!.seat.id;
     const started: GameEvent = { type: "TurnStarted", player };
-    return drawCard({ ...g, phase: { kind: "Turn", player } }, index, [...events, started]);
+    const drawn = drawCard({ ...g, phase: { kind: "Turn", player } }, index, [...events, started]);
+    return isDeadPosition(drawn.game) ?
+        finishRace(drawn.game, exhausted(drawn.game), drawn.events) :
+        drawn;
 }
 
 
@@ -139,7 +144,7 @@ function finishRace(
  * Starts the turn of the next player who holds cards, or ends the race as
  * Exhausted when nobody does or when the race is dead (see
  * `isDeadPosition()`: the draw pile is empty and nobody can do anything but
- * discard).
+ * discard).  `startTurn()` runs the same check again after its draw.
  * @param g - The game
  * @param from - The index in `g.players` to start looking from (inclusive)
  * @param events - The events so far; the new ones are appended

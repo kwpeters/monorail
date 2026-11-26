@@ -11,6 +11,7 @@ import { type Rejection } from "./rejection.mjs";
 import {
     buildGame, deepFreeze, oneOnOne, scoresTheLongWay, seatFor, twoByTwo, type GameParts
 } from "./testHelpers.mjs";
+import { eventsFor } from "./view.mjs";
 
 
 const ann = seatFor("Ann").id;
@@ -58,7 +59,7 @@ function stuckGame(parts: Partial<GameParts> = {}): Game {
 }
 
 
-/** Replaces one card of one player's hand. */
+/** Replaces the whole hand of one player (seat 0 to 3). */
 function withHand(seat: number, hand: Array<Card>): Array<Array<Card>> {
     return stuckHands.map((h, i) => i === seat ? hand : h);
 }
@@ -294,6 +295,50 @@ describe("ending a race early", () => {
         expect(events.map((e) => e.type)).toEqual(["ExtensionCalled", "RaceEnded"]);
         expect(resultOf(ended).outcome).toEqual({ kind: "Exhausted", winner: team0, extensionCaller: team0 });
         expectEndedEarly(ended);
+    });
+
+
+    describe("when the draw takes the last card", () => {
+
+        // Ann drives a 25 to 975; Bob is next and draws the only card left.
+        const lastDraw = (card: Card): Game => stuckGame({
+            drawPile: [card],
+            hands:    withHand(0, [Card.dist25, Card.dist75]),
+        });
+
+
+        it("ends the race in the same step when the drawn card cannot be played", () => {
+            const { game: ended, events } = play(
+                lastDraw(Card.dist75), ann, { type: "Drive", card: Card.dist25 }
+            );
+            expect(events.map((e) => e.type))
+            .toEqual(["DistancePlayed", "TurnStarted", "CardDrawn", "RaceEnded"]);
+            expect(ended.drawPile).toEqual([]);
+            expect(resultOf(ended).outcome).toEqual({ kind: "Exhausted", winner: team0, extensionCaller: null });
+            expectEndedEarly(ended);
+        });
+
+
+        it("goes on when the drawn card can be played", () => {
+            const { game: next, events } = play(
+                lastDraw(Card.dist25), ann, { type: "Drive", card: Card.dist25 }
+            );
+            expect(events.map((e) => e.type)).toEqual(["DistancePlayed", "TurnStarted", "CardDrawn"]);
+            expect(next.phase).toEqual({ kind: "Turn", player: bob });
+            expect(next.players[1]!.hand).toContain(Card.dist25);
+        });
+
+
+        it("shows the drawn card only to the player who drew it", () => {
+            const { events } = play(lastDraw(Card.dist75), ann, { type: "Drive", card: Card.dist25 });
+            const drawn = (viewer: PlayerId): unknown => {
+                return eventsFor(viewer, events).find((e) => e.type === "CardDrawn");
+            };
+            expect(drawn(bob)).toEqual({ type: "CardDrawn", player: bob, card: Card.dist75 });
+            expect(drawn(ann)).toEqual({ type: "CardDrawn", player: bob, card: null });
+            expect(drawn(cy)).toEqual({ type: "CardDrawn", player: bob, card: null });
+        });
+
     });
 
 

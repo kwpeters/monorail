@@ -218,9 +218,15 @@ const checkPhase: Check = (g) => {
 
 
 const checkHands: Check = (g) => {
+    // Only the player whose turn it is has drawn a 7th card.  A race that ends
+    // right after a draw of the last card (see `isDeadPosition()`) keeps that
+    // card in the drawer's hand, so then one player of a finished race may
+    // hold 7.
+    const over = g.phase.kind === "RaceOver" || g.phase.kind === "GameOver";
+    const sevens = g.players.filter((p) => p.hand.length === 7).length;
     for (const { seat, hand } of g.players) {
-        // Only the player whose turn it is has drawn a 7th card.
-        const limit = g.phase.kind === "Turn" && g.phase.player === seat.id ? 7 : 6;
+        const limit = (g.phase.kind === "Turn" && g.phase.player === seat.id) ||
+            (over && g.drawPile.length === 0 && sevens === 1) ? 7 : 6;
         if (hand.length > limit) {
             return inconsistent(`${seat.name} holds ${hand.length} cards, but at most ${limit} are allowed.`);
         }

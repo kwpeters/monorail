@@ -1,7 +1,7 @@
 import { FailedResult, SucceededResult, type Result } from "@repo/depot/result";
 import { Card, cardSchema } from "./card.mjs";
 import { cardCounts, type DeckKind, type ShuffledDeck } from "./deck.mjs";
-import { newZone, type DrivingZone } from "./drivingZone.mjs";
+import { newZone, zoneMiles, type DrivingZone } from "./drivingZone.mjs";
 import { applyPlayerCommand } from "./engine.mjs";
 import {
     seatOrder, type Game, type GameConfig, type Phase, type Seat, type SeatKind
@@ -11,7 +11,7 @@ import { checkInvariants, physicalCards } from "./invariants.mjs";
 import { PlayerName } from "./playerName.mjs";
 import { type Points } from "./points.mjs";
 import { describeRejection } from "./rejection.mjs";
-import { scoreRace, standardScoring, type RaceScore } from "./scoring.mjs";
+import { scoreRace, standardScoring, type RaceOutcome, type RaceScore } from "./scoring.mjs";
 import { initialExtension, variantForSeatCount, type ExtensionState } from "./variant.mjs";
 import { candidateCommands, viewFor } from "./view.mjs";
 
@@ -248,7 +248,11 @@ export function unlandableHazard(why: Unlandable): Game {
  * is asked whether any player could play anything but a Discard if it were
  * their turn (so a position that was wrongly called dead is caught); the
  * discard itself is applied by hand.
- * The race is then scored again from the zones the tail leaves.
+ * The race is then scored again: the outcome is worked out afresh from the
+ * zones the tail leaves (the team with the most miles, else a tie, and the
+ * Extension caller), not copied from the finished race, and run through
+ * `scoreRace()`.  So the tail's legality, the outcome and the scoring are
+ * all checked here; that `scoreRace()` is right is for scoring.test.mts.
  * @param finished - A game in phase RaceOver or GameOver whose race ended as
  * Exhausted
  * @returns The scores the long way gives, or a message naming the first state
@@ -259,7 +263,7 @@ export function scoresTheLongWay(finished: Game): Result<ReadonlyArray<RaceScore
     if (phase.kind !== "RaceOver" && phase.kind !== "GameOver") {
         throw new Error(`scoresTheLongWay: the race is not over: the phase is ${phase.kind}.`);
     }
-    const { outcome, scores } = phase.result;
+    const { scores } = phase.result;
     const hands = finished.players.map((p) => [...p.hand]);
     for (let turn = 0; hands.some((h) => h.length > 0); turn++) {
         const playable = finished.players.flatMap((p, q) => {
@@ -279,6 +283,13 @@ export function scoresTheLongWay(finished: Game): Result<ReadonlyArray<RaceScore
         const holder = hands.findIndex((h) => h.length > 0);
         hands[holder]!.shift();
     }
+    const miles = finished.teams.map((t) => zoneMiles(t.zone));
+    const leaders = miles.flatMap((m, t) => m === Math.max(...miles) ? [t as TeamIndex] : []);
+    const outcome: RaceOutcome = {
+        kind:            "Exhausted",
+        winner:          leaders.length === 1 ? leaders[0]! : "Tie",
+        extensionCaller: finished.extension.kind === "Called" ? finished.extension.caller : null,
+    };
     return new SucceededResult(
         scoreRace(
             standardScoring,

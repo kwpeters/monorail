@@ -98,6 +98,58 @@ describe("invariants", () => {
         });
 
 
+        describe("a finished race with a 7th card in hand", () => {
+
+            // A race over with 6 cards each, then a 75 moved from the discard
+            // pile into the hands of the seats named.
+            const over = (sevenths: ReadonlyArray<number>, drawPile: Array<Card> = []): Game => {
+                const zones = [{ ...rolling, distance: [Card.dist200] }, newZone()];
+                const outcome: RaceOutcome = {
+                    kind:            "Exhausted",
+                    winner:          0 as TeamIndex,
+                    extensionCaller: null,
+                };
+                const scores = scoreRace(standardScoring, zones, outcome, [Points.zero, Points.zero]);
+                const base = buildGame({
+                    config: oneOnOne(),
+                    zones,
+                    hands:  [
+                        Array.from({ length: 6 }, () => Card.dist25),
+                        Array.from({ length: 6 }, () => Card.dist50),
+                    ],
+                    drawPile,
+                });
+                const discardPile = [...base.discardPile];
+                discardPile.splice(discardPile.indexOf(Card.dist75), sevenths.length);
+                const withSeventh = (pl: Game["players"][number], i: number): Game["players"][number] => {
+                    return sevenths.includes(i) ? { ...pl, hand: [...pl.hand, Card.dist75] } : pl;
+                };
+                return {
+                    ...base,
+                    discardPile,
+                    players: base.players.map(withSeventh),
+                    phase:   { kind: "RaceOver", result: { outcome, scores } },
+                };
+            };
+
+
+            it("passes for one player when the draw pile is empty (the last draw ended the race)", () => {
+                expect(checkInvariants(over([1])).succeeded).toBeTrue();
+            });
+
+
+            it("fails for two players", () => {
+                expect(failure(over([0, 1]))).toContain("7 cards");
+            });
+
+
+            it("fails when the draw pile is not empty", () => {
+                expect(failure(over([1], [Card.dist100]))).toContain("7 cards");
+            });
+
+        });
+
+
         it("fails on a phase naming an unknown player", () => {
             const game = fresh(twoByTwo());
             const stranger = PlayerId.create();
