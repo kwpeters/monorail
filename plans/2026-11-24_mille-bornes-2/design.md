@@ -160,7 +160,13 @@ The engine is a set of pure functions over immutable values.
 - `legalPlays(view)` and the command validation share one implementation, so the client can dim unplayable cards and explain them while the server stays authoritative.
 - When the draw pile is empty and no player holds any play except a Discard (`isDeadPosition(game)`),
   the engine ends the race at once as `Exhausted`, instead of waiting for everyone to discard their hands away.
-  The check runs wherever a turn would start (`nextTurn`), asks every player as if it were their turn, and emits the same events as any other exhausted ending.
+  The check runs in two places, and asks every player as if it were their turn:
+  - before a turn starts (`nextTurn`), when the draw pile is already empty;
+    the events are those of any other exhausted ending (the last play, then `RaceEnded`);
+  - right after a draw (`startTurn`), when that draw took the last card and left a dead position;
+    the events are `TurnStarted`, `CardDrawn`, `RaceEnded`, so the drawer never has to make a pointless discard.
+    The drawn card stays in the drawer's hand, which is then 7 cards (the only time a finished race has 7),
+    and `eventsFor` hides it from the other players as for any draw.
   Discards change nothing the rules or the scoring look at, so the result is the one playing them out would give.
 - The domain makes illegal states unrepresentable and avoids primitive obsession:
   branded types (for example `PlayerId`, `GameId`, `Miles` as a multiple of 25, `Points`, `PlayerName`), discriminated unions for a driving zone's status (a zone cannot be both rolling and hazarded) and for the game phase, and no parallel arrays whose lengths must agree.

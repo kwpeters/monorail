@@ -89,6 +89,8 @@ These came from the rulebook and replace what `design.md` and the first plan dra
   (nobody can drive, play a remedy or a safety, or attack).
   Every team is then stuck, for example stopped with no remedy in any hand or short of the exact trip distance,
   so the rest of the race would be players discarding until their hands are empty.
+  The check also runs right after a draw: when a player draws the last card and that leaves nobody a play except a Discard,
+  the race ends in the same step, with the drawn card still in that player's hand.
   A discard changes nothing that affects scoring,
   so the race ends as if the cards had run out and scores exactly as it would have:
   the team with the most miles wins (or it is a tie).
