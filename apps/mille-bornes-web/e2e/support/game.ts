@@ -21,9 +21,20 @@ export async function enterName(page: Page, name: string): Promise<void> {
 /**
  * Starts a new game from the lobby and waits for the organizer's room.
  * @param page - A phone in the lobby
+ * @param options - `classic` turns both draw options off, so that every turn
+ * starts with an automatic draw (default: both on, as the form offers them)
  * @returns Once the organizer's waiting room shows
  */
-export async function createGame(page: Page): Promise<void> {
+export async function createGame(
+    page:    Page,
+    options: { classic?: boolean } = {}
+): Promise<void> {
+    if (options.classic === true) {
+        // Drawing from the discard pile first: while it is on, the other is
+        // checked and disabled.
+        await page.getByLabel("Allow draw from discard pile").uncheck();
+        await page.getByLabel("Discard pile replenishes draw pile").uncheck();
+    }
     await page.getByRole("button", { name: "Start a new game" }).tap();
     await expect(page.getByRole("heading", { name: "Your game" })).toBeVisible();
 }
@@ -100,13 +111,32 @@ async function topBarText(page: Page): Promise<string> {
 
 
 /**
- * Waits until it is the phone's turn.  With only robots to wait for, its hand
- * then stays as it is until it plays.
+ * Waits until it is the phone's turn to play, drawing first when the turn
+ * starts with a draw step.  With only robots to wait for, its hand then stays
+ * as it is until it plays.
  * @param page - A phone at the table
- * @returns Once the top bar says it is its turn
+ * @returns Once the top bar says to play or discard a card
  */
 export async function untilMyTurn(page: Page): Promise<void> {
-    await expect(page.locator(".top-bar")).toHaveText(/^Your turn/u, { timeout: 20_000 });
+    const bar = page.locator(".top-bar");
+    await expect(bar).toHaveText(/^Your turn/u, { timeout: 20_000 });
+    if ((await topBarText(page)).startsWith("Your turn: draw")) {
+        await drawFromPile(page);
+        await expect(bar).toHaveText("Your turn: play or discard a card");
+    }
+}
+
+
+/**
+ * Draws a card by tapping the draw pile (the app brings it into view), or,
+ * when the draw pile is empty and drawing is only allowed from the discard
+ * pile (the reshuffles ran out), the discard pile.
+ * @param page - A phone at the table, in a draw step
+ * @returns Once the tap is done
+ */
+async function drawFromPile(page: Page): Promise<void> {
+    const pile = await drawButton(page).count() > 0 ? drawButton(page) : takeButton(page);
+    await pile.tap({ timeout: 2000 });
 }
 
 
@@ -124,6 +154,39 @@ async function isMyTurn(page: Page, name: string): Promise<boolean> {
     }
     const onTurn = await page.locator(".player.on-turn .truncate").allTextContents();
     return onTurn.includes(name);
+}
+
+
+/**
+ * Gets the draw pile's button, which only exists in the player's own draw step
+ * (a turn's first step, or the replacement draw after a Coup Fourre) while the
+ * draw pile can be drawn from.
+ * @param page - A phone at the table
+ * @returns The button
+ */
+function drawButton(page: Page): Locator {
+    return page.getByRole("button", { name: /^Draw a card/u });
+}
+
+
+/**
+ * Gets the discard pile's button, which only exists in the player's own draw
+ * step, when drawing from the discard pile is allowed.
+ * @param page - A phone at the table
+ * @returns The button
+ */
+function takeButton(page: Page): Locator {
+    return page.getByRole("button", { name: /^Take .* from the discard pile$/u });
+}
+
+
+/**
+ * Gets the piles' buttons: there are some only in the player's own draw step.
+ * @param page - A phone at the table
+ * @returns The draw pile's and the discard pile's buttons
+ */
+function pileButtons(page: Page): Locator {
+    return drawButton(page).or(takeButton(page));
 }
 
 
@@ -208,6 +271,14 @@ export async function playToGameOver(
             if (await stopHere.isVisible()) {
                 await onOffer(page);
                 await stopHere.tap({ timeout: 2000 });
+            }
+            else if (await pileButtons(page).count() > 0) {
+                // Before the turn's play: the on-turn marker shows while
+                // drawing too, and the cards are all dimmed.  The pile, not
+                // the top bar, tells: a tap on a dimmed card puts a refusal
+                // there for 3 s.
+                await drawFromPile(page);
+                await expect(pileButtons(page)).toHaveCount(0, { timeout: 3000 });
             }
             else if (await isMyTurn(page, name)) {
                 await takeTurn(page, onPicked);

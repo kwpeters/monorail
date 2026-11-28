@@ -39,7 +39,7 @@ test.describe("a phone that loses its page or its connection", () => {
     test("a reload lands on the same table with the same hand", async ({ openPhone }) => {
         const ann = await openPhone();
         await enterName(ann, "Ann");
-        await createGame(ann);
+        await createGame(ann, { classic: true });
         await fillWithRobots(ann, 4);
         await startGame(ann);
         await untilMyTurn(ann);
@@ -59,7 +59,7 @@ test.describe("a phone that loses its page or its connection", () => {
         const bea = await openPhone();
         await enterName(ann, "Ann");
         await enterName(bea, "Bea");
-        await createGame(ann);
+        await createGame(ann, { classic: true });
         await joinGame(bea, "Ann");
         await fillWithRobots(ann, 4);
         await startGame(ann);
@@ -106,7 +106,7 @@ test.describe("a phone that loses its page or its connection", () => {
     }) => {
         const ann = await openPhone();
         await enterName(ann, "Ann");
-        await createGame(ann);
+        await createGame(ann, { classic: true });
         await fillWithRobots(ann, 4);
         await startGame(ann);
         await untilMyTurn(ann);

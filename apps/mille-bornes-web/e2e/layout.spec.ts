@@ -59,9 +59,23 @@ test("at 320 x 568: no sideways scroll, big enough buttons, the hand in view", a
     await expect(hand(bea)).toBeVisible();
     for (const [page, who] of [[ann, "organizer"], [bea, "joiner"]] as const) {
         await expectPhoneFriendly(page, `${who}'s table`);
-        // The table opens at the top, wherever the waiting room was scrolled.
-        await expect(page.locator(".top-bar"), `${who}: the top bar is in view`)
-        .toBeInViewport();
+        // The table opens at the top, wherever the waiting room was scrolled;
+        // in a draw step of the player's own, the app scrolls the piles into
+        // view instead, above the hand.
+        const draw = page.getByRole("button", { name: /^Draw a card/u });
+        if (await draw.count() > 0) {
+            await expect(draw, `${who}: the draw pile is in view`).toBeInViewport();
+            const covered = await draw.evaluate((el) => {
+                const r = el.getBoundingClientRect();
+                const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+                return hit === null || !el.contains(hit);
+            });
+            expect(covered, `${who}: the draw pile is not under the hand`).toBe(false);
+        }
+        else {
+            await expect(page.locator(".top-bar"), `${who}: the top bar is in view`)
+            .toBeInViewport();
+        }
         const where = await hand(page).evaluate((el) => {
             const r = el.getBoundingClientRect();
             return { top: r.top, bottom: r.bottom, viewport: window.innerHeight };

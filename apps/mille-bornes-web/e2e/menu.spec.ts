@@ -76,10 +76,14 @@ test("at 320 x 568 the menu opens over the table inside the screen, moving nothi
     const ann = await openPhone(smallPhone);
     await toTable(ann);
     await untilMyTurn(ann);
+    // The page may scroll to the menu when it opens (after a draw it is
+    // scrolled down); the hand sticks to the screen, so only its size counts.
     const place = async (): Promise<unknown> => ann.evaluate(() => {
         const rect = (s: string): number[] => {
             const r = document.querySelector(s)!.getBoundingClientRect();
-            return [r.left, r.top + window.scrollY, r.width, r.height];
+            return s === ".hand" ?
+                [r.width, r.height] :
+                [r.left, r.top + window.scrollY, r.width, r.height];
         };
         return [".top-bar", ".scoreboard", ".piles", ".hand"].map(rect);
     });

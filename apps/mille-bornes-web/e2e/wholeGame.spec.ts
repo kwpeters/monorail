@@ -43,3 +43,29 @@ test("three humans and a robot play a Quick game to the end and go back to the l
         await expect(page.getByRole("heading", { name: "Lobby" })).toBeVisible();
     }
 });
+
+
+test("plays a classic game to the end", async ({ openPhone }) => {
+    const ann = await openPhone();
+    await enterName(ann, "Ann");
+    await createGame(ann, { classic: true });
+    await fillWithRobots(ann, 2);
+    await startGame(ann);
+
+    // With the draw options off the draw is automatic: the top bar never
+    // asks for one.  The page records it, as a message can be brief.
+    await ann.evaluate(() => {
+        const seen = window as unknown as { askedForDraw: boolean };
+        seen.askedForDraw = false;
+        new MutationObserver(() => {
+            const text = document.querySelector(".top-bar")?.textContent ?? "";
+            seen.askedForDraw ||= /draw a card/iu.test(text);
+        }).observe(document.body, { subtree: true, childList: true, characterData: true });
+    });
+    await playToGameOver(ann, "Ann");
+    const asked = await ann.evaluate(() => {
+        return (window as unknown as { askedForDraw: boolean }).askedForDraw;
+    });
+    expect(asked, "the top bar never asked for a draw").toBe(false);
+    await expect(ann.getByRole("region", { name: "Score sheet" })).toBeVisible();
+});
