@@ -1,10 +1,11 @@
 import { Card, type DistanceCard } from "./card.mjs";
+import { defaultDrawOptions } from "./drawOptions.mjs";
 import { deciders, robotMoves } from "./driver.mjs";
 import { newZone, type DrivingZone } from "./drivingZone.mjs";
 import { applyPlayerCommand } from "./engine.mjs";
 import { type Game, type GameConfig } from "./game.mjs";
 import { type TeamIndex } from "./ids.mjs";
-import { buildGame, oneOnOne, seatFor, twoByTwo } from "./testHelpers.mjs";
+import { buildGame, oneOnOne, seatFor, twoByTwo, withDrawOptions } from "./testHelpers.mjs";
 import { commandKey } from "./simulation.mjs";
 import { legalPlays, viewFor } from "./view.mjs";
 
@@ -87,6 +88,27 @@ describe("driver", () => {
 
         it("is the decider during an ExtensionOffer", () => {
             expect(ids(deciders(extensionOffer("Human")))).toEqual([ann.id]);
+        });
+
+
+        it("is the player in a draw step during Drawing", () => {
+            const g = buildGame({
+                config:   withDrawOptions(twoByTwo(), defaultDrawOptions),
+                hands:    [[Card.roll], [Card.roll], [Card.roll], [Card.roll]],
+                drawPile: [Card.dist25],
+                phase:    { kind: "Drawing", player: bob.id, replacement: false },
+            });
+            expect(ids(deciders(g))).toEqual([bob.id]);
+        });
+
+
+        it("is nobody during Replenishing, which the server answers", () => {
+            const g = buildGame({
+                config: withDrawOptions(twoByTwo(), defaultDrawOptions),
+                hands:  [[Card.roll], [Card.roll], [Card.roll], [Card.roll]],
+                phase:  { kind: "Replenishing", player: bob.id, replacement: false },
+            });
+            expect(deciders(g)).toEqual([]);
         });
 
 

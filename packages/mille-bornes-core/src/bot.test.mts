@@ -1,12 +1,16 @@
 import { NoneOption, SomeOption } from "@repo/depot/option";
 import { Card, type DistanceCard } from "./card.mjs";
 import { type PlayerCommand } from "./commands.mjs";
+import { defaultDrawOptions } from "./drawOptions.mjs";
 import { newZone, type DrivingZone } from "./drivingZone.mjs";
 import { type Game, type GameConfig, type Phase } from "./game.mjs";
 import { type PlayerId, type TeamIndex } from "./ids.mjs";
+import { checkInvariants } from "./invariants.mjs";
 import { chooseCommand } from "./bot.mjs";
 import { playGame, seededRandom } from "./simulation.mjs";
-import { buildGame, oneOnOne, seatFor, threeByTwo, threeSolo, twoByTwo } from "./testHelpers.mjs";
+import {
+    buildGame, oneOnOne, seatFor, threeByTwo, threeSolo, twoByTwo, withDrawOptions
+} from "./testHelpers.mjs";
 import { legalPlays, viewFor, type PlayerView } from "./view.mjs";
 
 
@@ -53,6 +57,35 @@ const at700 = rollingAt(Card.dist200, Card.dist200, Card.dist100, Card.dist100, 
 const at650 = rollingAt(Card.dist200, Card.dist200, Card.dist100, Card.dist100, Card.dist50);
 const at550 = rollingAt(...Array<DistanceCard>(5).fill(Card.dist100), Card.dist50);
 const at500 = rollingAt(Card.dist200, Card.dist200, Card.dist100);
+
+
+/** A 2-seat game in Ann's draw step; every card not in a hand is on a pile. */
+function annDrawing(zone: DrivingZone): Game {
+    return buildGame({
+        config:   withDrawOptions(oneOnOne(), defaultDrawOptions),
+        hands:    [[Card.dist25], [Card.dist25]],
+        zones:    [zone, newZone()],
+        drawPile: [Card.dist100],
+        phase:    { kind: "Drawing", player: ann.id, replacement: false },
+    });
+}
+
+
+/** Ann's choice in her draw step, with `top` moved to the top of the discard pile. */
+function annDrawsWithTop(zone: DrivingZone, top: Card): PlayerCommand | null {
+    const g = annDrawing(zone);
+    const rest = [...g.discardPile];
+    rest.splice(rest.indexOf(top), 1);
+    const moved = { ...g, discardPile: [...rest, top] };
+    expect(checkInvariants(moved).succeeded).toBeTrue();
+    const v = view(moved, ann.id);
+    expect(v.discardTop).toBe(top);
+    return choose(v, () => 0);
+}
+
+
+const draw: PlayerCommand = { type: "Draw" };
+const drawFromDiscard: PlayerCommand = { type: "DrawFromDiscard" };
 
 
 function offerChoice(config: GameConfig, zones: ReadonlyArray<DrivingZone>, to: PlayerId):
@@ -291,6 +324,75 @@ describe("bot", () => {
                 .toEqual({ type: "CallExtension" });
                 expect(offerChoice(threeByTwo(), [at700, at500, at550], ann.id))
                 .toEqual({ type: "CallExtension" });
+            });
+
+        });
+
+
+        describe("in a draw step", () => {
+
+            it("takes a Spare Tire from the discard pile on a Flat Tire", () => {
+                const flat = {
+                    ...rollingAt(),
+                    status: { kind: "Hazard", hazard: Card.flatTire },
+                } as const;
+                expect(annDrawsWithTop(flat, Card.spareTire)).toEqual(drawFromDiscard);
+            });
+
+
+            it("takes End of Speed Limit when speed limited", () => {
+                const limited = { ...rollingAt(), speedLimit: true };
+                expect(annDrawsWithTop(limited, Card.endOfSpeedLimit)).toEqual(drawFromDiscard);
+            });
+
+
+            it("takes a Roll on a Stop", () => {
+                const stopped = {
+                    ...rollingAt(),
+                    status: { kind: "Hazard", hazard: Card.stop },
+                } as const;
+                expect(annDrawsWithTop(stopped, Card.roll)).toEqual(drawFromDiscard);
+            });
+
+
+            it("takes a Roll when the car needs one", () => {
+                expect(annDrawsWithTop(newZone(), Card.roll)).toEqual(drawFromDiscard);
+            });
+
+
+            it("takes a safety its team has not played", () => {
+                expect(annDrawsWithTop(rollingAt(), Card.drivingAce)).toEqual(drawFromDiscard);
+            });
+
+
+            it("draws from the draw pile for a Roll while rolling", () => {
+                expect(annDrawsWithTop(rollingAt(), Card.roll)).toEqual(draw);
+            });
+
+
+            it("draws from the draw pile for a remedy whose safety its team has", () => {
+                const protectedZone = {
+                    ...rollingAt(),
+                    safeties: [{ card: Card.punctureProof, coupFourre: false }],
+                };
+                expect(annDrawsWithTop(protectedZone, Card.spareTire)).toEqual(draw);
+            });
+
+
+            it("draws from the draw pile for a distance card it could drive", () => {
+                expect(annDrawsWithTop(rollingAt(), Card.dist100)).toEqual(draw);
+            });
+
+
+            it("draws from the draw pile when the discard pile is empty", () => {
+                const g = annDrawing(newZone());
+                const empty = {
+                    ...g,
+                    drawPile:    [...g.drawPile, ...g.discardPile],
+                    discardPile: [],
+                };
+                expect(checkInvariants(empty).succeeded).toBeTrue();
+                expect(choose(view(empty, ann.id), () => 0)).toEqual(draw);
             });
 
         });

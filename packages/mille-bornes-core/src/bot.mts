@@ -1,11 +1,11 @@
 import { Option } from "@repo/depot/option";
 import { getRandom } from "@repo/depot/random";
 import {
-    Card, distanceCardSchema, distanceMiles, hazardCardSchema, remedyFor, safetyCardSchema,
-    safetyFor, type HazardCard
+    Card, distanceCardSchema, distanceMiles, hazardCardSchema, remedyCardSchema, remedyFor,
+    safetyCardSchema, safetyFor, type HazardCard
 } from "./card.mjs";
 import { type PlayerCommand } from "./commands.mjs";
-import { hasSafety, zoneMiles } from "./drivingZone.mjs";
+import { hasSafety, playRemedy, playSafety, zoneMiles } from "./drivingZone.mjs";
 import { legalPlays, type PlayerView } from "./view.mjs";
 
 
@@ -81,14 +81,37 @@ function discardRank(card: Card, view: PlayerView, legal: ReadonlyArray<PlayerCo
 }
 
 
+// Whether the top discard is a card the robot's team can play now: a remedy
+// its zone accepts (a Roll included) or a safety it has not played.
+function wantsDiscardTop(view: PlayerView): boolean {
+    const myZone = view.teams[view.me.team]!.zone;
+    return Option.fromNullable(view.discardTop).match(
+        (top) => {
+            // Lookups, not safeParse(), as in discardRank().
+            const remedy = Option.fromNullable(remedyCardSchema.options.find((c) => c === top));
+            const safety = Option.fromNullable(safetyCardSchema.options.find((c) => c === top));
+            return remedy.match((r) => playRemedy(myZone, r).succeeded, () => false) ||
+                safety.match((s) => playSafety(myZone, s).succeeded, () => false);
+        },
+        () => false
+    );
+}
+
+
 /**
  * Decides what a robot does with what it sees.  A robot is a pure function of
  * its `PlayerView`: it sees exactly what a human player sees and cannot
  * cheat.  The result is always one of `legalPlays(view)`, so the engine
  * accepts it.
  *
- * In a draw step it draws from the draw pile.  Otherwise, in order of
- * preference:
+ * In a draw step it takes the top discard instead of drawing from the draw
+ * pile when its team has an active hazard (a blocking hazard showing, or a
+ * speed limit) that the card remedies; also when the team needs a Roll (no
+ * Right of Way) and the card is a Roll, and when the card is a safety the team
+ * has not played.  Otherwise, and always when the discard pile is empty, it
+ * draws from the draw pile.
+ *
+ * Otherwise, in order of preference:
  * 1. A Coup Fourre, when a hazard is incoming at its team and it holds the
  *    counter.
  * 2. In an Extension offer for it: call Extension when its team leads every
@@ -120,10 +143,10 @@ export function chooseCommand(
         return legal.filter((c): c is Command<TType> => c.type === type);
     };
 
-    // shortcut: always the draw pile in a draw step; Task 7 adds the choice.
     const draw = first(ofType("Draw"));
     if (draw.isSome) {
-        return draw;
+        const fromDiscard = first(ofType("DrawFromDiscard"));
+        return fromDiscard.isSome && wantsDiscardTop(view) ? fromDiscard : draw;
     }
 
     const coupFourre = first(ofType("CoupFourre"));

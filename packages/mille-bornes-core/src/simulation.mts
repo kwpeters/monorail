@@ -61,7 +61,8 @@ export interface SimulationResult {
  * How the simulated players choose:
  * - Bot: the robot strategy (`chooseCommand()`).
  * - Random: a uniformly random legal play, so moves the robot never makes
- *   (discarding a safety, attacking a trailing team, ...) are played too.  A
+ *   (discarding a safety, attacking a trailing team, ...) are played too; in
+ *   a draw step it takes either pile alike, when both may be drawn from.  A
  *   Coup Fourre is played with probability 1/2, else the window closes; an
  *   Extension offer is called or declined with probability 1/2 each.
  */
@@ -194,7 +195,7 @@ function step(
  * random legal plays; see `SimulationPolicy`), checking the engine as it
  * goes.  Each step asks every seat the phase lets decide and fails unless
  * every answer is one of its legal plays; then:
- * - Turn: the player's choice is applied.
+ * - Turn, Drawing: the player's choice is applied (in a draw step, the pile).
  * - HazardIncoming: the first target-team seat (in turn order) that plays a
  *   Coup Fourre, else CloseHazardWindow.
  * - ExtensionOffer: the decider's choice, else CloseExtensionOffer.
