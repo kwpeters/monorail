@@ -86,6 +86,11 @@ function isAlert(o: Opened): boolean {
 }
 
 
+/** How long a game may take, and how long into the test a new one may start. */
+const gameMs = 120_000;
+const newGameMs = 90_000;
+
+
 const sizes: ReadonlyArray<readonly [string, BrowserContextOptions]> = [
     ["320 x 568", smallPhone],
     ["390 x 844", phone]
@@ -245,7 +250,7 @@ function expectStill(
  */
 async function playUntilBanner(page: Page): Promise<boolean> {
     let playerEnded = "still playing";
-    void playToGameOver(page, "Ann", { timeoutMs: 90_000 }).then(() => {
+    void playToGameOver(page, "Ann", { timeoutMs: gameMs }).then(() => {
         playerEnded = "the game ended";
     }, (err: unknown) => {
         playerEnded = String(err);
@@ -260,11 +265,15 @@ async function playUntilBanner(page: Page): Promise<boolean> {
         }, alertText);
         seen = recorded.opens > 0 && recorded.closes > 0;
         return seen || await gameOver.isVisible() ? "done" : "playing";
-    }, { timeout: 90_000, intervals: [100] }).toBe("done").catch(async (err: unknown) => {
+    }, { timeout: gameMs, intervals: [100] }).toBe("done").catch(async (err: unknown) => {
         const piles = await page.locator(".piles").evaluate((el) => el.outerHTML).catch(() => "?");
-        throw new Error(`${String(err)}
+        const bar = await page.locator(".top-bar").textContent().catch(() => "?");
+        throw new Error(
+            `${String(err)}
 player: ${playerEnded}
-piles: ${piles}`);
+top bar: ${String(bar)}
+piles: ${piles}`
+        );
     });
     return seen;
 }
@@ -300,17 +309,21 @@ for (const [name, size] of sizes) {
     test(`at ${name}: a hazard window moves nothing and shows its countdown`, async ({
         openPhone
     }) => {
-        test.setTimeout(270_000);
+        test.setTimeout(newGameMs + gameMs + 60_000);
         const ann = await openPhone(size);
         await enterName(ann, "Ann");
         let seen = false;
         // Whether a robot hits Ann is up to the cards, so a game that ends
-        // without a hit is followed by another.
-        for (let game = 0; game < 3 && !seen; game++) {
+        // without a hit is followed by another, until the time for new games
+        // is up (the test's own timeout bounds the last game).  Classic: a
+        // draw step adds flights to every turn, which makes a game twice as
+        // long, and the banner does not depend on it.
+        const startedAt = Date.now();
+        for (let game = 0; !seen && (game === 0 || Date.now() - startedAt < newGameMs); game++) {
             if (game > 0) {
                 await ann.getByRole("button", { name: "Back to lobby" }).tap();
             }
-            await createGame(ann);
+            await createGame(ann, { classic: true });
             await fillWithRobots(ann, 4);
             await startGame(ann);
             if (game === 0) {
