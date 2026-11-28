@@ -560,6 +560,46 @@ The owner's decisions are in the spec; the author's calls are listed there and c
   - `wholeGame.spec.ts` keeps its default-options game and adds `"plays a classic game to the end"` with `{ classic: true }`, asserting the top bar never says "draw a card".
 - [ ] **Step 2: Run `npm run e2e -w @repo/mille-bornes-web`, expect FAIL. Step 3: Implement. Step 4: Run, expect PASS; commit** (`test(web): end-to-end draw step and classic game`).
 
+### Task 14a: Robot discards avoid feeding the next player
+
+Added after the owner's question about the robot's discard choice.
+It runs after Task 14 and before the final gate.
+
+**Files:**
+- Modify: `packages/mille-bornes-core/src/bot.mts`, `bot.test.mts`, and any simulation or replay test whose seeded draw-option games move
+
+**Interfaces:**
+- Produces: no new exports.
+  `discardRank()` (private) gains an exposure penalty, and `chooseCommand()`'s JSDoc states the rule.
+  The view must tell the robot whether `drawFromDiscard` is on and who plays next;
+  if `PlayerView` lacks either, add the smallest public field it needs
+  (the config's draw options are public, and the next seat follows from `view.seats` and the turn order).
+
+The rule, public information only, and only when `drawFromDiscard` is on:
+the next player always takes the card just discarded as the top discard and may play it in the same turn,
+and the next player is an opponent in every layout.
+So a discard candidate is *exposed* when the next player's team could use it right away:
+- a remedy that `playRemedy()` accepts on the next team's zone (a hazard showing, a speed limit, or a Roll when it needs one);
+- a safety the next team has not played;
+- a hazard that `canAttack()` accepts on the robot's own team's zone (the next player could play it on us);
+- a distance card that `playDistance()` accepts on the next team's zone and completes its trip exactly.
+
+An exposed candidate is ranked after every unexposed candidate whose own rank is below 4000
+(the owner's order: a remedy made useless by its safeties, an unplayable hazard, a dead distance card, a duplicate, a low card).
+It stays ahead of cards the robot should keep (a safety, a high distance card), so the robot never throws away something valuable only to dodge a risk.
+Ties are broken by the existing order, then by `rand`.
+Classic and replenish-only games are unchanged.
+
+- [ ] **Step 1: Write failing tests** (`describe("discard exposure")`, draw options on):
+  - `"does not discard a remedy that the next team needs"` (the robot holds Driving Ace and Repairs plus a low distance card; the next team is blocked by an Accident: it discards the distance card, not Repairs).
+  - `"discards the useless remedy when the next team does not need it"` (the same hand, the next team rolling: Repairs goes first as before).
+  - `"does not discard a hazard that could hit the robot's own team"` and `"discards an unplayable hazard that cannot hit anyone"`.
+  - `"does not discard a Roll when the next team needs one"` and `"does not discard the distance card that completes the next team's trip"`.
+  - `"keeps a safety and a high distance card even when another card is exposed"` (nothing valuable is thrown away to dodge the risk).
+  - `"ignores exposure in classic and replenish-only games"` (the same positions give today's discard).
+  - Simulation: the whole-game properties still hold with the new rule (invariants, every game finishes).
+- [ ] **Step 2: Run, expect FAIL. Step 3: Implement. Step 4: Run the core suite (Task 1's replay included), lint, type-check; build core; commit** (`feat(core): robots do not discard what the next player needs`).
+
 ## Stage 4: Verification and docs
 
 ### Task 15: Full gate, benchmark, and notes
