@@ -2,7 +2,7 @@ import { NoneOption, Option, SomeOption } from "@repo/depot/option";
 import type { Card } from "@repo/mille-bornes-core/card";
 import type { PlayerCommand } from "@repo/mille-bornes-core/commands";
 import type { TeamIndex } from "@repo/mille-bornes-core/ids";
-import type { PlayerView } from "@repo/mille-bornes-core/view";
+import { legalPlays, type PlayerView } from "@repo/mille-bornes-core/view";
 import type { Screen } from "@repo/mille-bornes-game-server/screens";
 import { useLayoutEffect, useRef, type ReactElement } from "react";
 import type { Api } from "../api/client.mjs";
@@ -222,6 +222,15 @@ export function GameScreen(props: GameScreenProps): ReactElement {
         new SomeOption(sender(t.command)) :
         NoneOption.get());
     const discard = picked.bind((t) => t.discard.mapSome(sender));
+    // The draw step's piles follow the live view: the viewer can draw as soon
+    // as it says so, whatever the table is still showing.
+    const drawStep = view.phase.kind === "Drawing" && view.phase.player === view.me.id;
+    const legal = legalPlays(view);
+    const drawer = (type: "Draw" | "DrawFromDiscard"): Option<() => void> => {
+        return legal.some((c) => c.type === type) ?
+            new SomeOption(sender({ type })) :
+            NoneOption.get();
+    };
     const laneTarget = (team: TeamIndex): Option<() => void> => picked.bind((t) => {
         const found = t.kind === "Choose" ? t.teams.find((c) => c.team === team) : undefined;
         return Option.fromNullable(found).mapSome((c) => sender(c.command));
@@ -249,8 +258,11 @@ export function GameScreen(props: GameScreenProps): ReactElement {
             />
             <Piles
                 drawPileCount={shown.drawPileCount}
-                discardTop={Option.fromNullable(shown.discardTop)}
+                discardTop={Option.fromNullable(drawStep ? view.discardTop : shown.discardTop)}
                 onDiscard={discard}
+                onDraw={drawer("Draw")}
+                onTakeDiscard={drawer("DrawFromDiscard")}
+                drawStep={drawStep}
             />
             <Hand
                 cards={view.me.hand}
@@ -274,6 +286,8 @@ export function GameScreen(props: GameScreenProps): ReactElement {
     const body = ((): ReactElement => {
         switch (view.phase.kind) {
             case "Turn":
+            case "Drawing":
+            case "Replenishing":
             case "HazardIncoming":
             case "ExtensionOffer":
                 return tableBody;

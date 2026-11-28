@@ -147,6 +147,35 @@ export function withPhase(view: PlayerView, phase: ViewPhase): PlayerView {
 
 
 /**
+ * Puts a view into a draw step.  Like `withPhase()`, it does not check the
+ * result against the game.
+ * @param view - The view to start from
+ * @param options - Who draws (default the viewer), whether it is the draw
+ * that replaces a Coup Fourre (default false) and the discard pile's top card
+ * (default: the view's own, which may be none)
+ * @returns A copy of the view in a `Drawing` phase
+ */
+export function withDrawStep(
+    view: PlayerView,
+    options: {
+        readonly player?:      PlayerId;
+        readonly replacement?: boolean;
+        readonly discardTop?:  PlayerView["discardTop"];
+    } = {}
+): PlayerView {
+    return {
+        ...view,
+        discardTop: options.discardTop === undefined ? view.discardTop : options.discardTop,
+        phase:      {
+            kind:        "Drawing",
+            player:      options.player ?? view.me.id,
+            replacement: options.replacement ?? false,
+        },
+    };
+}
+
+
+/**
  * Gets a team index.
  * @param n - The index, 0 to 2
  * @returns The team index

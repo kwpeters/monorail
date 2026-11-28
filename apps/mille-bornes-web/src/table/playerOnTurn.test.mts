@@ -17,6 +17,18 @@ describe("playerOnTurn", () => {
     });
 
 
+    it("is the player who is drawing", () => {
+        const drawing = withPhase(view, { kind: "Drawing", player: bob, replacement: false });
+        expect(playerOnTurn(drawing)).toEqual(new SomeOption(bob));
+    });
+
+
+    it("is the player who will draw once the discards are shuffled", () => {
+        const shuffling = withPhase(view, { kind: "Replenishing", player: bob });
+        expect(playerOnTurn(shuffling)).toEqual(new SomeOption(bob));
+    });
+
+
     it("is the decider of an Extension offer", () => {
         const offer = withPhase(view, { kind: "ExtensionOffer", decider: bob, team: team(1) });
         expect(playerOnTurn(offer)).toEqual(new SomeOption(bob));

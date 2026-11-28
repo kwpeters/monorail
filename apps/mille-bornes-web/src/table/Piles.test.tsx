@@ -5,12 +5,20 @@ import { describe, expect, it, vi } from "vitest";
 import { Piles, type PilesProps } from "./Piles.js";
 
 
-const noDiscard = NoneOption.get();
+const none = NoneOption.get();
 
 
 function showPiles(props: Partial<PilesProps> = {}) {
     return render(
-        <Piles drawPileCount={10} discardTop={NoneOption.get()} onDiscard={noDiscard} {...props} />
+        <Piles
+            drawPileCount={10}
+            discardTop={none}
+            onDiscard={none}
+            onDraw={none}
+            onTakeDiscard={none}
+            drawStep={false}
+            {...props}
+        />
     );
 }
 
@@ -62,12 +70,64 @@ describe("Piles", () => {
                     drawPileCount={10}
                     discardTop={new SomeOption(Card.roll)}
                     onDiscard={new SomeOption(onDiscard)}
+                    onDraw={none}
+                    onTakeDiscard={none}
+                    drawStep={false}
                 />
             );
             const pile = screen.getByRole("group", { name: "Discard pile" });
             expect(pile).toHaveClass("targeted");
             fireEvent.click(within(pile).getByRole("button", { name: "Discard" }));
             expect(onDiscard).toHaveBeenCalledOnce();
+        });
+
+    });
+
+
+    describe("in a draw step", () => {
+
+        it("makes the draw pile a button in the viewer's draw step", () => {
+            const onDraw = vi.fn();
+            showPiles({ drawPileCount: 37, onDraw: new SomeOption(onDraw), drawStep: true });
+            const pile = screen.getByRole("button", { name: "Draw a card, 37 left" });
+            expect(pile).toHaveClass("pile", "draw");
+            expect(pile).toHaveTextContent("37");
+            expect(pile).toHaveAttribute("data-anim-anchor", "draw-pile");
+            fireEvent.click(pile);
+            expect(onDraw).toHaveBeenCalledOnce();
+        });
+
+
+        it("makes the discard pile a button that names its top card", () => {
+            const onTakeDiscard = vi.fn();
+            showPiles({
+                discardTop:    new SomeOption(Card.roll),
+                onDraw:        new SomeOption(vi.fn()),
+                onTakeDiscard: new SomeOption(onTakeDiscard),
+                drawStep:      true,
+            });
+            const pile = screen.getByRole("button", { name: "Take Roll from the discard pile" });
+            expect(pile).toHaveAttribute("data-anim-anchor", "discard-pile");
+            expect(pile.querySelector("[data-card]")).toHaveAttribute("data-card", "Roll");
+            fireEvent.click(pile);
+            expect(onTakeDiscard).toHaveBeenCalledOnce();
+        });
+
+
+        it("shows an empty discard pile dimmed, not as a button, in a draw step", () => {
+            showPiles({ onDraw: new SomeOption(vi.fn()), drawStep: true });
+            const pile = screen.getByRole("group", { name: "Discard pile, empty" });
+            expect(pile).toHaveClass("dimmed");
+            expect(pile).toHaveAttribute("data-anim-anchor", "discard-pile");
+            expect(screen.getAllByRole("button")).toHaveLength(1);
+        });
+
+
+        it("has no pile buttons outside the draw step", () => {
+            showPiles({ discardTop: new SomeOption(Card.roll) });
+            expect(screen.queryByRole("button")).not.toBeInTheDocument();
+            expect(screen.getByRole("group", { name: "Discard pile" })).not.toHaveClass("dimmed");
+            expect(screen.getByRole("img", { name: "Draw pile, 10 cards" })).toBeInTheDocument();
         });
 
     });

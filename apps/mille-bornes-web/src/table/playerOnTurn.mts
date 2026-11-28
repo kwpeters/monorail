@@ -13,6 +13,8 @@ export function playerOnTurn(view: PlayerView): Option<PlayerId> {
     const { phase } = view;
     switch (phase.kind) {
         case "Turn":
+        case "Drawing":
+        case "Replenishing":
             return new SomeOption(phase.player);
         case "ExtensionOffer":
             return new SomeOption(phase.decider);

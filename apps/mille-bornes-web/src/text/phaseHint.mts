@@ -50,6 +50,18 @@ export function topBarMessage(
             return phase.player === view.me.id ?
                 { text: "Your turn: play or discard a card", tone: "MyTurn" } :
                 { text: `Waiting for ${nameOf(view, phase.player)} to play`, tone: "Waiting" };
+        case "Drawing":
+            if (phase.player !== view.me.id) {
+                return { text: `Waiting for ${nameOf(view, phase.player)} to draw`, tone: "Waiting" };
+            }
+            return {
+                text: phase.replacement ?
+                    "Coup Fourre! Draw a card to replace it" :
+                    "Your turn: draw a card",
+                tone: "MyTurn",
+            };
+        case "Replenishing":
+            return { text: "Shuffling the discards into a new draw pile", tone: "Info" };
         case "HazardIncoming": {
             const hazard = cardFace(phase.hazard).label;
             if (phase.target !== view.me.team) {

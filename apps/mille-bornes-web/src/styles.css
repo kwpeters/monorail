@@ -848,6 +848,27 @@ svg {
     border-style: solid;
 }
 
+/* The piles of the viewer's draw step are buttons that look like the piles. */
+button.pile {
+    padding: 0;
+    cursor: pointer;
+}
+
+/* A place to tap: the same dashed frame as a target of a picked-up card. */
+.pile.tappable {
+    outline: 3px dashed #1c2e80;
+    outline-offset: 2px;
+}
+
+.pile.tappable:focus-visible {
+    outline-style: solid;
+}
+
+/* An empty discard pile in a draw step: there is nothing to take. */
+.pile.discard.dimmed {
+    opacity: 0.7;
+}
+
 /*
  * At the bottom of the table, and on a screen too short for the whole table
  * it stays in view while the rest scrolls under it.

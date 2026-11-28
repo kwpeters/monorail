@@ -25,6 +25,10 @@ it shows each address with a QR code for the players to scan,
 and every game with an End game button.
 
 At the table a player taps a card, then where it goes.
+When a game has the draw options on,
+the turn starts with a tap on a pile:
+the draw pile, or the discard pile to take its top card
+(an empty discard pile is dimmed).
 The table has no header:
 the **Menu** button at the right of the message box on top
 opens Mute sounds

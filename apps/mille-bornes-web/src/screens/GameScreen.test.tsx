@@ -18,8 +18,8 @@ import { createFakeApi, failWire, neverSettles, type FakeApi } from "../testing/
 import { cardFace } from "../text/cardFace.mjs";
 import { hazardAlertText, topBarMessage } from "../text/phaseHint.mjs";
 import {
-    gameForSeats, idOf, playingScreen, team, viewForSeats, withPhase, withZone,
-    type SeatCount
+    gameForSeats, idOf, playingScreen, team, viewForSeats, withDrawStep, withPhase,
+    withZone, type SeatCount
 } from "../testing/viewFixtures.mjs";
 import {
     blockedZone, rollingZone, speedLimitedZone, withSafety
@@ -707,6 +707,84 @@ describe("GameScreen", () => {
             await act(() => vi.advanceTimersByTimeAsync(2000));
             expect(engine.played).toHaveBeenCalledOnce();
             expect(vi.getTimerCount()).toBe(0);
+        });
+
+    });
+
+
+    describe("drawing", () => {
+
+        // Ann draws; Bob has played and the discard pile holds a Roll.
+        const drawing = (extras: Parameters<typeof withDrawStep>[1] = {}): PlayerView => {
+            return withDrawStep(viewOf(midRace, "Ann"), { discardTop: "Roll", ...extras });
+        };
+
+
+        it("sends Draw when the draw pile is tapped", async () => {
+            const user = userEvent.setup();
+            const { fake } = show(playingScreen(drawing()));
+            await user.click(screen.getByRole("button", { name: /^Draw a card, [0-9]+ left$/ }));
+            expect(fake.procs.play).toHaveBeenCalledExactlyOnceWith({ type: "Draw" });
+        });
+
+
+        it("sends DrawFromDiscard when the discard pile is tapped", async () => {
+            const user = userEvent.setup();
+            const { fake } = show(playingScreen(drawing()));
+            await user.click(screen.getByRole("button", { name: "Take Roll from the discard pile" }));
+            expect(fake.procs.play).toHaveBeenCalledExactlyOnceWith({ type: "DrawFromDiscard" });
+        });
+
+
+        it("offers only the draw pile when the discard pile is empty", () => {
+            show(playingScreen(drawing({ discardTop: null })));
+            expect(screen.getByRole("button", { name: /^Draw a card/ })).toBeInTheDocument();
+            expect(screen.getByRole("group", { name: "Discard pile, empty" }))
+            .toHaveClass("dimmed");
+            expect(screen.queryByRole("button", { name: /^Take / })).not.toBeInTheDocument();
+        });
+
+
+        it("dims every card in the draw step and explains why on a tap", async () => {
+            const user = userEvent.setup();
+            const { fake } = show(playingScreen(drawing()));
+            const cards = within(screen.getByRole("list", { name: "Cards" })).getAllByRole("button");
+            for (const button of cards) {
+                expect(button).toHaveAttribute("aria-disabled", "true");
+            }
+            await user.click(card("50 miles"));
+            expect(bar()).toHaveTextContent(describeRejection({ reason: "MustDrawFirst" }));
+            expect(pressedCards()).toHaveLength(0);
+            expect(screen.queryByRole("button", { name: "Discard" })).not.toBeInTheDocument();
+            expect(screen.queryByRole("button", { name: "Play" })).not.toBeInTheDocument();
+            expect(fake.procs.play).not.toHaveBeenCalled();
+        });
+
+
+        it("asks for two draws after a Coup Fourre", () => {
+            const { again } = show(playingScreen(drawing({ replacement: true })));
+            expect(bar()).toHaveTextContent("Coup Fourre! Draw a card to replace it");
+            again(playingScreen(drawing()));
+            expect(bar()).toHaveTextContent("Your turn: draw a card");
+        });
+
+
+        it("has no pile buttons when someone else draws", () => {
+            const view = viewOf(midRace, "Ann");
+            show(playingScreen(withDrawStep(view, { player: idOf(view, "Bob"), discardTop: "Roll" })));
+            expect(bar()).toHaveTextContent("Waiting for Bob to draw");
+            expect(screen.queryByRole("button", { name: /^(?:Draw a card|Take )/ }))
+            .not.toBeInTheDocument();
+        });
+
+
+        it("shows the table while the discards are shuffled", () => {
+            const view = viewOf(midRace, "Ann");
+            show(playingScreen(withPhase(view, { kind: "Replenishing", player: idOf(view, "Bob") })));
+            expect(bar()).toHaveTextContent("Shuffling the discards into a new draw pile");
+            expect(screen.getByRole("region", { name: "Your hand" })).toBeInTheDocument();
+            expect(screen.queryByRole("button", { name: /^(?:Draw a card|Take )/ }))
+            .not.toBeInTheDocument();
         });
 
     });

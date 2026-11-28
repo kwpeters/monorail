@@ -32,6 +32,46 @@ describe("phaseHint", () => {
         });
 
 
+        describe("drawing", () => {
+
+            it("asks me to draw a card", () => {
+                const drawing = withPhase(view, { kind: "Drawing", player: ann, replacement: false });
+                expect(topBarMessage(drawing)).toEqual({
+                    text: "Your turn: draw a card",
+                    tone: "MyTurn",
+                });
+            });
+
+
+            it("asks me to draw a card to replace a Coup Fourre", () => {
+                const drawing = withPhase(view, { kind: "Drawing", player: ann, replacement: true });
+                expect(topBarMessage(drawing)).toEqual({
+                    text: "Coup Fourre! Draw a card to replace it",
+                    tone: "MyTurn",
+                });
+            });
+
+
+            it("names the player who is drawing", () => {
+                const drawing = withPhase(view, { kind: "Drawing", player: bob, replacement: false });
+                expect(topBarMessage(drawing)).toEqual({
+                    text: "Waiting for Bob to draw",
+                    tone: "Waiting",
+                });
+            });
+
+
+            it("tells everyone the discards are being shuffled into a new draw pile", () => {
+                const shuffling = withPhase(view, { kind: "Replenishing", player: ann });
+                expect(topBarMessage(shuffling)).toEqual({
+                    text: "Shuffling the discards into a new draw pile",
+                    tone: "Info",
+                });
+            });
+
+        });
+
+
         describe("hazard window", () => {
 
             const incoming = withPhase(view, {
