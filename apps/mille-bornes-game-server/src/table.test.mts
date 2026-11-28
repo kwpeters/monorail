@@ -4,6 +4,7 @@ import { Card, cardSchema } from "@repo/mille-bornes-core/card";
 import { type PlayerCommand } from "@repo/mille-bornes-core/commands";
 import { cardCounts, shuffleDeck } from "@repo/mille-bornes-core/deck";
 import { newZone, type DrivingZone } from "@repo/mille-bornes-core/drivingZone";
+import { classicDrawOptions, type DrawOptions } from "@repo/mille-bornes-core/drawOptions";
 import { createGame } from "@repo/mille-bornes-core/engine";
 import {
     seatOrder, type Game, type GameConfig, type Phase, type Seat, type SeatKind
@@ -38,10 +39,11 @@ function seatFor(name: string, kind: SeatKind = "Human"): Seat {
 
 function configOf(
     teams: ReadonlyArray<ReadonlyArray<Seat>>,
-    length: GameConfig["length"] = "Full"
+    length: GameConfig["length"] = "Full",
+    drawOptions: DrawOptions = classicDrawOptions
 ): GameConfig {
     const id = GameId.tryCreate("00000000-0000-4000-8000-000000000000").throwIfFailed();
-    return { id, length, teams };
+    return { id, length, teams, drawOptions };
 }
 
 
@@ -72,6 +74,8 @@ function buildGame(parts: GameParts): Game {
         })),
         drawPile:    parts.drawPile ?? [],
         discardPile: [],
+        outOfPlay:   [],
+        reshuffles:  0,
         raceNumber:  1,
         extension:   initialExtension(variant),
         phase:       parts.phase ?? { kind: "Turn", player: order[0]!.seat.id },
@@ -102,9 +106,10 @@ const team1 = 1 as TeamIndex;
 function oneOnOne(
     annKind: SeatKind,
     bobKind: SeatKind,
-    length: GameConfig["length"] = "Full"
+    length: GameConfig["length"] = "Full",
+    drawOptions: DrawOptions = classicDrawOptions
 ): GameConfig {
-    return configOf([[seatFor("Ann", annKind)], [seatFor("Bob", bobKind)]], length);
+    return configOf([[seatFor("Ann", annKind)], [seatFor("Bob", bobKind)]], length, drawOptions);
 }
 
 
@@ -177,6 +182,31 @@ function deadAfterDrive(drawPile: ReadonlyArray<Card> = []): Game {
             },
             newZone(),
         ],
+    });
+}
+
+
+// Ann is in a draw step (both draw options are on); Bob is human.
+function drawingGame(annKind: SeatKind, replacement = false): Game {
+    return buildGame({
+        config:   oneOnOne(annKind, "Human", "Full", { replenish: true, drawFromDiscard: true }),
+        hands:    [[Card.dist25, Card.dist50], [Card.dist25, Card.stop]],
+        zones:    [rolling, rolling],
+        drawPile: [Card.dist75, Card.dist75],
+        phase:    { kind: "Drawing", player: ann, replacement },
+    });
+}
+
+
+// Ann must draw from an empty draw pile whose discard pile has cards below
+// its top, and replenishing is on.
+function replenishingGame(annKind: SeatKind): Game {
+    return buildGame({
+        config:   oneOnOne(annKind, "Human", "Full", { replenish: true, drawFromDiscard: false }),
+        hands:    [[Card.dist25, Card.dist50], [Card.dist25, Card.stop]],
+        zones:    [rolling, rolling],
+        drawPile: [],
+        phase:    { kind: "Replenishing", player: ann, replacement: false },
     });
 }
 
@@ -497,6 +527,107 @@ describe("Table", () => {
             });
 
 
+            describe("in a draw step", () => {
+
+                // [rand, the delay it gives]: half of the default 1,000..3,000 ms.
+                const delays: ReadonlyArray<[number, number]> = [
+                    [0, 500], [0.5, 1000], [NaN, 500], [1, 1500],
+                ];
+                for (const [r, delay] of delays) {
+                    it(`lets a robot draw after ${delay} ms when rand returns ${r}`, () => {
+                        const h = harness(drawingGame("Robot"), { rand: () => r });
+                        expect(h.clock.pendingCount()).toEqual(1);
+                        expect(h.table.timer()).toEqual(NoneOption.get());
+
+                        h.clock.advance(delay - 1);
+                        expect(h.updates.length).toEqual(0);
+
+                        h.clock.advance(1);
+                        expect(h.updates.length).toEqual(1);
+                        // The robot may take either pile's card.
+                        const first = eventTypes(h.updates[0])[0]!;
+                        expect(["CardDrawn", "DiscardTaken"]).toContain(first);
+                        expect(h.table.game.phase.kind).toEqual("Turn");
+                    });
+                }
+
+
+                it("rounds half of an odd delay range down", () => {
+                    const timings = {
+                        ...defaultTimings, robotDelayMinMs: 1001, robotDelayMaxMs: 3001
+                    };
+                    const h = harness(drawingGame("Robot"), { rand: () => 1, timings });
+
+                    h.clock.advance(1499);
+                    expect(h.updates.length).toEqual(0);
+
+                    h.clock.advance(1);
+                    expect(h.updates.length).toEqual(1);
+                });
+
+
+                it("keeps a robot's play delay at the full range after its draw", () => {
+                    const h = harness(drawingGame("Robot"), { rand: () => 1 });
+                    h.clock.advance(1500);
+                    expect(h.table.game.phase.kind).toEqual("Turn");
+
+                    h.clock.advance(2999);
+                    expect(h.updates.length).toEqual(1);
+
+                    h.clock.advance(1);
+                    expect(h.updates.length).toEqual(2);
+                });
+
+
+                it("schedules nothing for a human in a draw step", () => {
+                    const h = harness(drawingGame("Human"));
+
+                    expect(h.clock.pendingCount()).toEqual(0);
+                    expect(h.table.timer()).toEqual(NoneOption.get());
+
+                    h.clock.advance(24 * 60 * 60 * 1000);
+                    expect(h.updates).toEqual([]);
+                });
+
+            });
+
+
+            describe("in a reshuffle", () => {
+
+                it("replenishes the draw pile right away and shows no countdown", () => {
+                    const h = harness(replenishingGame("Human"));
+                    const below = h.table.game.discardPile.slice(0, -1);
+
+                    expect(h.table.timer()).toEqual(NoneOption.get());
+                    expect(h.clock.pendingCount()).toEqual(1);
+
+                    h.clock.advance(0);
+                    expect(h.updates.length).toEqual(1);
+                    expect(eventTypes(h.updates[0])[0]).toEqual("DrawPileReplenished");
+                    expect(h.table.game.reshuffles).toEqual(1);
+                    expect(h.table.game.discardPile.length).toEqual(1);
+                    expect(h.table.game.drawPile.length).toEqual(below.length - 1);
+                    expect(checkInvariants(h.table.game).succeeded).toBeTrue();
+                });
+
+
+                it("fires the stuck guard when ReplenishDrawPile is refused", () => {
+                    const h = harness(replenishingGame("Human"), {
+                        applySystem: () => new FailedResult({ reason: "WrongDrawPile" }),
+                    });
+
+                    h.clock.advance(0);
+
+                    expect(h.stuck.length).toEqual(1);
+                    expect(h.stuck[0]).toContain("Replenish timer");
+                    expect(errorLines(h).length).toEqual(1);
+                    expect(h.clock.pendingCount()).toEqual(0);
+                    expect(h.updates).toEqual([]);
+                });
+
+            });
+
+
             describe("after a race", () => {
 
                 it("deals the next race after 20,000 ms", () => {
@@ -578,6 +709,30 @@ describe("Table", () => {
 
                     h.clock.advance(1);
                     expect(eventTypes(h.updates[0])).toContain("HazardLanded");
+                });
+
+
+                it("replenishes again after a restore in Replenishing", () => {
+                    const first = harness(replenishingGame("Human"));
+                    first.table.dispose();
+
+                    const restored = harness(first.table.game);
+                    expect(restored.clock.pendingCount()).toEqual(1);
+
+                    restored.clock.advance(0);
+                    expect(eventTypes(restored.updates[0])[0]).toEqual("DrawPileReplenished");
+                    expect(restored.stuck).toEqual([]);
+                });
+
+
+                it("schedules a restored draw step by who draws", () => {
+                    const robot = harness(drawingGame("Robot"), { rand: () => 0 });
+                    expect(robot.clock.pendingCount()).toEqual(1);
+                    robot.clock.advance(500);
+                    expect(robot.updates.length).toEqual(1);
+
+                    const human = harness(drawingGame("Human", true));
+                    expect(human.clock.pendingCount()).toEqual(0);
                 });
 
 

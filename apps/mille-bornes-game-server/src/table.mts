@@ -3,7 +3,7 @@ import { FailedResult, SucceededResult, type Result } from "@repo/depot/result";
 import {
     type Applied, type PlayerCommand, type SystemCommand
 } from "@repo/mille-bornes-core/commands";
-import { shuffleDeck } from "@repo/mille-bornes-core/deck";
+import { shuffleCards, shuffleDeck } from "@repo/mille-bornes-core/deck";
 import { deciders, robotMoves } from "@repo/mille-bornes-core/driver";
 import { applyPlayerCommand, applySystemCommand } from "@repo/mille-bornes-core/engine";
 import { type GameEvent } from "@repo/mille-bornes-core/events";
@@ -27,12 +27,12 @@ export interface TableUpdate {
 
 
 /** What a Table's timer is for. */
-export type TimerKind = "HazardWindow" | "ExtensionOffer" | "NextRace" | "Robot";
+export type TimerKind = "HazardWindow" | "ExtensionOffer" | "NextRace" | "Robot" | "Replenish";
 
 
 /** A countdown the players can see. */
 export interface VisibleTimer {
-    readonly kind:        Exclude<TimerKind, "Robot">;
+    readonly kind:        Exclude<TimerKind, "Robot" | "Replenish">;
     readonly remainingMs: number;
 }
 
@@ -113,12 +113,12 @@ export class Table {
     /**
      * Gets the countdown the players can see.
      * @returns The hazard window, Extension offer or pause after a race and
-     * the milliseconds left, or none when none is running (a robot's delay is
-     * never reported)
+     * the milliseconds left, or none when none is running (a robot's delay and
+     * the reshuffle are never reported)
      */
     public timer(): Option<VisibleTimer> {
         for (const { kind, due } of this._timers) {
-            if (kind !== "Robot") {
+            if (kind !== "Robot" && kind !== "Replenish") {
                 const remainingMs = Math.max(0, due - this._opts.clock.now());
                 return new SomeOption({ kind, remainingMs });
             }
@@ -220,6 +220,16 @@ export class Table {
             case "Turn":
                 this.robotTurn(g);
                 break;
+            case "Drawing":
+                // A robot draws in half the usual time; a human has no timer.
+                this.robotTurn(g, this.robotDelay(2));
+                break;
+            case "Replenishing":
+                this.after("Replenish", 0, () => this.system(g, {
+                    type:  "ReplenishDrawPile",
+                    cards: shuffleCards(g.discardPile.slice(0, -1), this._opts.rand),
+                }));
+                break;
             case "RaceOver":
                 this.after("NextRace", timings.raceOverPauseMs, () => {
                     return variantForSeatCount(g.players.length)
@@ -236,15 +246,15 @@ export class Table {
     }
 
 
-    // The robot deciding the turn or Extension offer, if any, plays after a
-    // random delay.
-    private robotTurn(g: Game): void {
+    // The robot deciding the turn, draw step or Extension offer, if any, plays
+    // after `ms` (default: the usual random delay).
+    private robotTurn(g: Game, ms: number = this.robotDelay()): void {
         const found = Option.fromNullable(deciders(g).find((p) => p.seat.kind === "Robot"));
         if (found.isNone) {
             return;
         }
         const robot = found.value;
-        this.after("Robot", this.robotDelay(), () => {
+        this.after("Robot", ms, () => {
             const move = Option.fromNullable(robotMoves(g, this._opts.rand)[0]);
             if (move.isNone) {
                 return new FailedResult(
@@ -256,11 +266,13 @@ export class Table {
     }
 
 
-    // A whole number of ms from robotDelayMinMs to robotDelayMaxMs, each
-    // equally likely.  A rand() of NaN or below 0 gives the minimum and 1 or
-    // more the maximum.
-    private robotDelay(): number {
-        const { robotDelayMinMs: min, robotDelayMaxMs: max } = this._opts.timings;
+    // A whole number of ms from robotDelayMinMs to robotDelayMaxMs (each
+    // divided by `divisor` and rounded down), each equally likely.  A rand()
+    // of NaN or below 0 gives the minimum and 1 or more the maximum.
+    private robotDelay(divisor = 1): number {
+        const { robotDelayMinMs, robotDelayMaxMs } = this._opts.timings;
+        const min = Math.floor(robotDelayMinMs / divisor);
+        const max = Math.floor(robotDelayMaxMs / divisor);
         const span = max - min;
         const r = this._opts.rand();
         return min + (r >= 0 ? Math.min(span, Math.floor(r * (span + 1))) : 0);
