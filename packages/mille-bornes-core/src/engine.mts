@@ -185,7 +185,8 @@ function finishRace(
  * Starts the turn of the next player who holds cards, or ends the race as
  * Exhausted when nobody does or when the race is dead (see
  * `isDeadPosition()`: the draw pile is empty and nobody can do anything but
- * discard).  `startTurn()` runs the same check again after its draw.
+ * discard).  When there is no draw step, `startTurn()` runs the same check
+ * again after its draw.
  * @param g - The game
  * @param from - The index in `g.players` to start looking from (inclusive)
  * @param events - The events so far; the new ones are appended

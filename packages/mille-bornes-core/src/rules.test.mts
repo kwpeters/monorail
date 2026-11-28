@@ -210,10 +210,13 @@ describe("rules", () => {
         });
 
 
-        it("refuses a draw during a turn", () => {
+        it("refuses a draw during a turn, checking the turn first", () => {
+            const bobsContext = { ...annsContext(annsTurn), me: bob.id, myTeam: team1 };
             for (const cmd of drawCommands) {
                 expect(refusal(annsContext(annsTurn), cmd)).withContext(cmd.type)
                 .toEqual({ reason: "AlreadyDrew" });
+                expect(refusal(bobsContext, cmd)).withContext(cmd.type)
+                .toEqual({ reason: "NotYourTurn", current: ann.name });
             }
         });
 

@@ -195,12 +195,10 @@ function checkPhaseAndTurn(ctx: PlayContext, cmd: PlayerCommand): Result<void, R
             if (cmd.type === "CoupFourre") {
                 return refuse({ reason: "NoWindowOpen" });
             }
-            if (isDraw(cmd)) {
-                return refuse({ reason: "AlreadyDrew" });
+            if (phase.player !== ctx.me) {
+                return refuse({ reason: "NotYourTurn", current: phase.playerName });
             }
-            return phase.player === ctx.me ?
-                passed :
-                refuse({ reason: "NotYourTurn", current: phase.playerName });
+            return isDraw(cmd) ? refuse({ reason: "AlreadyDrew" }) : passed;
         case "Drawing":
             if (phase.player !== ctx.me) {
                 return refuse({ reason: "NotYourTurn", current: phase.playerName });
@@ -321,7 +319,7 @@ export function checkPlay(
  * (whoever's turn it was); it is checked for the team, then the hand, then
  * that the safety counters the hazard.  In a draw step only the player may
  * act, and only with Draw, or with DrawFromDiscard when the discard pile is
- * not empty; once the turn is under way, both draws are refused.
+ * not empty; once the player's turn is under way, both draws are refused.
  * @param ctx - The player's context
  * @param cmd - The command
  * @returns A successful void result, or the reason the command is refused
