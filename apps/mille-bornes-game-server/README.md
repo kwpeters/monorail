@@ -77,7 +77,7 @@ and malformed input (`BAD_REQUEST`).
 | `session.create`     | mutation     | `{ name }`, name may be null | Signs up; returns `{ playerId, token, name }`. |
 | `session.rename`     | mutation     | `{ name }`                   | Changes the player's name.                     |
 | `session.me`         | query        | none                         | Returns `{ playerId, name }`.                  |
-| `lobby.createGame`   | mutation     | none                         | Opens a game with the caller as organizer.     |
+| `lobby.createGame`   | mutation     | `{ drawOptions }`, optional  | Opens a game with the caller as organizer.     |
 | `lobby.join`         | mutation     | `{ gameId }`                 | Takes a seat in an open game.                  |
 | `pending.leave`      | mutation     | none                         | Leaves the game being set up.                  |
 | `pending.cancel`     | mutation     | none                         | The organizer cancels the game.                |
@@ -90,6 +90,11 @@ and malformed input (`BAD_REQUEST`).
 | `game.end`           | mutation     | none                         | The organizer ends the game for everyone.      |
 | `game.leave`         | mutation     | none                         | Goes back to the lobby after the game.         |
 | `watch`              | subscription | none                         | Streams the player's `Screen`.                 |
+
+`lobby.createGame` takes the game's draw options,
+`{ replenish, drawFromDiscard }` (both booleans, `drawFromDiscard` needs `replenish`).
+With no input, or no `drawOptions`, both are on.
+The options are fixed for the game.
 
 `watch` first sends the current screen
 (the lobby, a waiting room, or the game),
@@ -153,6 +158,13 @@ The window always runs its full length,
 so its length reveals nothing about anyone's hand.
 The one exception is a hazard whose matching safety is already on any team's drive pile:
 no one can hold that card, so no window opens and the hazard lands at once.
+
+Under the draw options a robot answers a draw step
+after half the usual robot delay
+(its plays keep the full delay).
+A human's draw step has no time limit.
+The reshuffle of the discard pile into the draw pile (`Replenish`) is immediate:
+it waits for no delay and is not shown as a countdown.
 
 ## Tests
 

@@ -2,6 +2,7 @@ import { NoneOption, Option, SomeOption } from "@repo/depot/option";
 import { type Result } from "@repo/depot/result";
 import { discriminatedResultSchema } from "@repo/depot/schemaUtility";
 import { chooseCommand } from "@repo/mille-bornes-core/bot";
+import { type DrawOptions } from "@repo/mille-bornes-core/drawOptions";
 import { type GameId, PlayerId } from "@repo/mille-bornes-core/ids";
 import { PlayerName } from "@repo/mille-bornes-core/playerName";
 import {
@@ -33,8 +34,12 @@ export interface ScriptedPlayer {
     /** Every screen received, in order. */
     readonly screens:       ReadonlyArray<Screen>;
 
-    /** @returns The outcome of `lobby.createGame`. */
-    createGame(): Promise<Result<void, string>>;
+    /**
+     * @param drawOptions - The game's draw options; none sends no input, and
+     * the server then turns both options on
+     * @returns The outcome of `lobby.createGame`
+     */
+    createGame(drawOptions?: DrawOptions): Promise<Result<void, string>>;
 
     /**
      * @param gameId - The game to join
@@ -210,7 +215,7 @@ export async function connectScriptedPlayer(
         name,
         authorization,
         screens,
-        createGame: async () => call(client.lobby.createGame.mutate()),
+        createGame: async (o) => call(client.lobby.createGame.mutate(o && { drawOptions: o })),
         join:       async (gameId) => call(client.lobby.join.mutate({ gameId })),
         addRobot:   async () => call(client.pending.addRobot.mutate()),
         start:      async () => call(client.pending.start.mutate()),

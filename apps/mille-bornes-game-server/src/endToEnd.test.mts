@@ -1,8 +1,12 @@
-import { NoneOption, SomeOption } from "@repo/depot/option";
+import { NoneOption, Option, SomeOption } from "@repo/depot/option";
 import * as fs from "node:fs";
 import * as http from "node:http";
 import * as os from "node:os";
 import * as path from "node:path";
+import {
+    classicDrawOptions, defaultDrawOptions, type DrawOptions
+} from "@repo/mille-bornes-core/drawOptions";
+import { type GameEvent } from "@repo/mille-bornes-core/events";
 import { GameId } from "@repo/mille-bornes-core/ids";
 import { seededRandom } from "@repo/mille-bornes-core/simulation";
 import { realClock } from "./clock.mjs";
@@ -104,7 +108,9 @@ function isGameOver(gameId: GameId): (s: Screen) => boolean {
 
 function isTurnOf(p: ScriptedPlayer): (s: Screen) => boolean {
     return (s) => {
-        return isPlaying(s) && s.view.phase.kind === "Turn" && s.view.phase.player === p.playerId;
+        return isPlaying(s) &&
+            (s.view.phase.kind === "Turn" || s.view.phase.kind === "Drawing") &&
+            s.view.phase.player === p.playerId;
     };
 }
 
@@ -114,9 +120,13 @@ function isTurnOf(p: ScriptedPlayer): (s: Screen) => boolean {
  * the pending game's id.  Humans join before robots are added, because a
  * robot's name avoids only the names already seated.
  */
-async function seat(humans: ReadonlyArray<ScriptedPlayer>, robots: number): Promise<GameId> {
+async function seat(
+    humans:       ReadonlyArray<ScriptedPlayer>,
+    robots:       number,
+    drawOptions?: DrawOptions
+): Promise<GameId> {
     const [organizer, ...others] = humans;
-    (await organizer!.createGame()).throwIfFailed();
+    (await organizer!.createGame(drawOptions)).throwIfFailed();
     const waiting = await organizer!.waitFor(isWaitingWith(1));
     const gameId = waiting.kind === "Waiting" ? waiting.pending.id : GameId.create();
     for (const p of others) {
@@ -137,6 +147,7 @@ function expectNoLeaks(
     everyone:  ReadonlyArray<ScriptedPlayer>
 ): void {
     const tokens = everyone.map((e) => e.authorization.split(".").slice(1).join("."));
+    let previous: Option<Playing> = NoneOption.get();
     for (const s of p.screens) {
         const json = JSON.stringify(s);
         tokens.forEach((token) => { expect(json).not.toContain(token); });
@@ -168,8 +179,26 @@ function expectNoLeaks(
             if (e.type === "CardDrawn" && e.player !== p.playerId) {
                 expect(e.card).withContext(`${p.name} saw another player's draw`).toBeNull();
             }
+            // The card taken was face up: the top of the discard pile just before.
+            if (e.type === "DiscardTaken") {
+                const was = previous.match((v) => v.view.discardTop, () => null);
+                expect(was).withContext(`${p.name} saw a discard taken`).toBe(e.card);
+            }
         }
+        previous = new SomeOption(s);
     }
+}
+
+
+/** @returns Every event of the given type that `p` was shown. */
+function eventsOf<TType extends GameEvent["type"]>(
+    p:    ScriptedPlayer,
+    type: TType
+): Array<Extract<GameEvent, { type: TType }>> {
+    return p.screens
+    .filter(isPlaying)
+    .flatMap((s) => s.events)
+    .filter((e): e is Extract<GameEvent, { type: TType }> => e.type === type);
 }
 
 
@@ -268,33 +297,66 @@ describe("end to end", () => {
             { humans: 3, robots: 3 }
         ];
 
-        for (const { humans, robots } of cases) {
-            const seats = humans + robots;
-            const title = `plays ${seats.toString()} seats, ${humans.toString()} human, to the end`;
-            it(title, async () => {
-                const s = await serve(undefined, seats);
-                const names = ["Ann", "Bob", "Cat"].slice(0, humans);
-                const people = await Promise.all(names.map(async (n, i) => signUp(s, n, i + 1)));
-                const gameId = await seat(people, robots);
-                people.forEach((p) => { p.autoPlay(); });
-                (await people[0]!.start()).throwIfFailed();
+        const optionSets: Array<{ label: string; options?: DrawOptions }> = [
+            { label: "default draw options" },
+            { label: "classic draw options", options: classicDrawOptions }
+        ];
 
-                const overs = await Promise.all(people.map(async (p) => {
-                    return p.waitFor(isGameOver(gameId), gameTimeoutMs);
-                }));
-                for (const over of overs) {
-                    const view = (over as Playing).view;
-                    expect(view.phase.kind === "GameOver" && view.phase.reveal.map((r) => r.id))
-                    .toEqual(view.seats.map((v) => v.id));
-                }
-                people.forEach((p, i) => { expectNoLeaks(p, i === 0, people); });
+        for (const { label, options } of optionSets) {
+            for (const { humans, robots } of cases) {
+                const seats = humans + robots;
+                const title = `plays ${seats.toString()} seats, ${humans.toString()} human, ` +
+                    `to the end with ${label}`;
+                it(title, async () => {
+                    const s = await serve(undefined, seats);
+                    const names = ["Ann", "Bob", "Cat"].slice(0, humans);
+                    const people = await Promise.all(names.map(async (n, i) => {
+                        return signUp(s, n, i + 1);
+                    }));
+                    const gameId = await seat(people, robots, options);
+                    people.forEach((p) => { p.autoPlay(); });
+                    (await people[0]!.start()).throwIfFailed();
 
-                for (const p of people) {
-                    (await p.leave()).throwIfFailed();
-                }
-                expect(s.running.hub.adminList()).toEqual([]);
-                expect(await hostPage(s)).toContain("No games.");
-            }, 20_000);
+                    const overs = await Promise.all(people.map(async (p) => {
+                        return p.waitFor(isGameOver(gameId), gameTimeoutMs);
+                    }));
+                    for (const over of overs) {
+                        const view = (over as Playing).view;
+                        expect(view.phase.kind === "GameOver" && view.phase.reveal.map((r) => r.id))
+                        .toEqual(view.seats.map((v) => v.id));
+                    }
+                    people.forEach((p, i) => { expectNoLeaks(p, i === 0, people); });
+
+                    // A human is offered the draw step only when drawing from the
+                    // discard pile is on (the router turns both options on).
+                    const drawSteps = people.map((p) => {
+                        return p.screens.filter((sc) => {
+                            return isPlaying(sc) && sc.view.phase.kind === "Drawing";
+                        }).length;
+                    });
+                    drawSteps.forEach((n) => {
+                        if (options === undefined) {
+                            expect(n).toBeGreaterThan(0);
+                        }
+                        else {
+                            expect(n).toBe(0);
+                        }
+                    });
+                    const taken = people.flatMap((p) => eventsOf(p, "DiscardTaken"));
+                    if (options === undefined) {
+                        expect(taken.length).withContext("discards taken").toBeGreaterThan(0);
+                    }
+                    else {
+                        expect(taken).toEqual([]);
+                    }
+
+                    for (const p of people) {
+                        (await p.leave()).throwIfFailed();
+                    }
+                    expect(s.running.hub.adminList()).toEqual([]);
+                    expect(await hostPage(s)).toContain("No games.");
+                }, 20_000);
+            }
         }
 
     });
