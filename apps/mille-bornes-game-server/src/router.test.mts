@@ -1,6 +1,7 @@
 import { NoneOption, Option, SomeOption } from "@repo/depot/option";
 import { discriminatedResultSchema } from "@repo/depot/schemaUtility";
 import { type PlayerCommand } from "@repo/mille-bornes-core/commands";
+import { classicDrawOptions, defaultDrawOptions } from "@repo/mille-bornes-core/drawOptions";
 import { GameId, PlayerId } from "@repo/mille-bornes-core/ids";
 import { describeRejection } from "@repo/mille-bornes-core/rejection";
 import { seededRandom } from "@repo/mille-bornes-core/simulation";
@@ -119,11 +120,16 @@ function playing(s: Screen): Extract<Screen, { kind: "Playing" }> {
 }
 
 
-function waitingId(s: Screen): GameId {
+function waitingOf(s: Screen): Extract<Screen, { kind: "Waiting" }>["pending"] {
     if (s.kind !== "Waiting") {
         throw new Error(`Expected Waiting but got ${s.kind}.`);
     }
-    return s.pending.id;
+    return s.pending;
+}
+
+
+function waitingId(s: Screen): GameId {
+    return waitingOf(s).id;
 }
 
 
@@ -272,7 +278,7 @@ describe("router", () => {
             const h = await openHarness();
             const ann = await signUp(h, "Ann");
             const bob = await signUp(h, "Bob");
-            await ann.caller.lobby.createGame();
+            await ann.caller.lobby.createGame({ drawOptions: classicDrawOptions });
             const bad = async (p: Promise<unknown>): Promise<void> => {
                 expect((await codeOf(p))?.code).toBe("BAD_REQUEST");
             };
@@ -287,6 +293,55 @@ describe("router", () => {
             const screen = h.hub.screenFor(ann.id);
             expect(screen.kind === "Waiting" && screen.pending.seats.length === 1).toBeTrue();
             expect(h.hub.screenFor(bob.id).kind).toBe("Lobby");
+        });
+
+    });
+
+
+    describe("draw options", () => {
+
+        it("opens a game with both options on when no options are sent", async () => {
+            const h = await openHarness();
+            const ann = await signUp(h, "Ann");
+
+            expect(await ann.caller.lobby.createGame()).toEqual(succeeded);
+
+            expect(waitingOf(h.hub.screenFor(ann.id)).drawOptions).toEqual(defaultDrawOptions);
+        });
+
+
+        it("shows each game's draw options in the lobby list", async () => {
+            const h = await openHarness();
+            const ann = await signUp(h, "Ann");
+            const bea = await signUp(h, "Bea");
+            const cy = await signUp(h, "Cy");
+            const dee = await signUp(h, "Dee");
+            const replenishOnly = { replenish: true, drawFromDiscard: false };
+            await ann.caller.lobby.createGame({ drawOptions: classicDrawOptions });
+            await bea.caller.lobby.createGame({ drawOptions: replenishOnly });
+            await cy.caller.lobby.createGame();
+
+            const screen = h.hub.screenFor(dee.id);
+
+            const listed = screen.kind === "Lobby" ? screen.games.map((g) => g.drawOptions) : [];
+            expect(listed).toEqual(jasmine.arrayWithExactContents([
+                classicDrawOptions, replenishOnly, defaultDrawOptions
+            ]));
+        });
+
+
+        it("refuses the discard pile without replenishing", async () => {
+            const h = await openHarness();
+            const ann = await signUp(h, "Ann");
+
+            const r = await ann.caller.lobby.createGame({
+                drawOptions: { replenish: false, drawFromDiscard: true }
+            });
+
+            expect(r).toEqual({
+                succeeded: false,
+                error:     describeRejection({ reason: "DrawFromDiscardNeedsReplenish" })
+            });
         });
 
     });
@@ -318,7 +373,7 @@ describe("router", () => {
             const h = await openHarness();
             const ann = await signUp(h, "Ann");
             const bob = await signUp(h, "Bob");
-            expect(await ann.caller.lobby.createGame()).toEqual(succeeded);
+            expect(await ann.caller.lobby.createGame({ drawOptions: classicDrawOptions })).toEqual(succeeded);
             const gameId = waitingId(h.hub.screenFor(ann.id));
             expect(await bob.caller.lobby.join({ gameId })).toEqual(succeeded);
             expect(await ann.caller.pending.addRobot()).toEqual(succeeded);

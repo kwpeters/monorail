@@ -3,6 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { shuffleDeck } from "@repo/mille-bornes-core/deck";
 import { type Seat } from "@repo/mille-bornes-core/game";
+import { classicDrawOptions } from "@repo/mille-bornes-core/drawOptions";
 import { GameId, PlayerId } from "@repo/mille-bornes-core/ids";
 import { applyPendingCommand, beginGame, createPending } from "@repo/mille-bornes-core/pendingGame";
 import { PlayerName } from "@repo/mille-bornes-core/playerName";
@@ -27,7 +28,7 @@ const bob = seat("Bob", "Robot");
 
 
 function pendingRecord(id: GameId = GameId.create()): Extract<GameRecord, { state: "Pending" }> {
-    const pending = applyPendingCommand(createPending(id, ann), ann.id, { type: "AddRobot", seat: bob })
+    const pending = applyPendingCommand(createPending(id, ann, classicDrawOptions), ann.id, { type: "AddRobot", seat: bob })
     .throwIfFailed();
     return { format: 1, state: "Pending", pending };
 }
@@ -512,6 +513,37 @@ describe("FileSnapshotStore", () => {
 
                 expect((await store.loadAll()).games.map((g) => g.id)).toEqual([recordId(good)]);
                 expect(logger.lines.filter((l) => l.startsWith("WARN")).length).toBe(3);
+            });
+
+
+            it("loads a pending game and a running game saved without draw options in classic mode", async () => {
+                await store.loadAll();
+                const pending = pendingRecord();
+                const running = runningRecord();
+                const oldPending = wire(pending);
+                delete (oldPending.pending as Record<string, unknown>).drawOptions;
+                const oldRunning = wire(running);
+                const oldGame = oldRunning.game as Record<string, unknown>;
+                delete (oldGame.config as Record<string, unknown>).drawOptions;
+                delete oldGame.outOfPlay;
+                delete oldGame.reshuffles;
+                await fs.writeFile(gameFile(recordId(pending)), JSON.stringify(oldPending));
+                await fs.writeFile(gameFile(recordId(running)), JSON.stringify(oldRunning));
+
+                const loaded = await store.loadAll();
+
+                expect(loaded.games.length).toBe(2);
+                expect(logger.lines.filter((l) => l.startsWith("WARN"))).toEqual([]);
+                const byId = (r: GameRecord): GameRecord | undefined => {
+                    return loaded.games.find((g) => g.id === recordId(r))?.record;
+                };
+                expect(byId(pending)).toEqual(pending);
+                const gotRunning = byId(running);
+                expect(gotRunning).toEqual(running);
+                expect(gotRunning?.state === "Running" && gotRunning.game.config.drawOptions)
+                .toEqual(classicDrawOptions);
+                expect(gotRunning?.state === "Running" && [gotRunning.game.outOfPlay, gotRunning.game.reshuffles])
+                .toEqual([[], 0]);
             });
 
 

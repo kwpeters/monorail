@@ -3,6 +3,7 @@ import { Option, SomeOption } from "@repo/depot/option";
 import { FailedResult, SucceededResult, type Result } from "@repo/depot/result";
 import { type PlayerCommand } from "@repo/mille-bornes-core/commands";
 import { shuffleDeck } from "@repo/mille-bornes-core/deck";
+import { validateDrawOptions, type DrawOptions } from "@repo/mille-bornes-core/drawOptions";
 import { type Seat } from "@repo/mille-bornes-core/game";
 import { GameId, PlayerId } from "@repo/mille-bornes-core/ids";
 import {
@@ -184,14 +185,19 @@ export class Hub {
     /**
      * Starts a game with the player as organizer and first seat.
      * @param player - The organizer
+     * @param drawOptions - The draw rules the game starts with
      * @returns Success, or a plain-English reason
      */
-    public async createGame(player: PlayerId): Promise<Result<void, string>> {
+    public async createGame(player: PlayerId, drawOptions: DrawOptions): Promise<Result<void, string>> {
         const seated = this.seatFor(player);
         if (seated.failed) {
             return seated;
         }
-        const game = createPending(GameId.create(), seated.value);
+        const valid = validateDrawOptions(drawOptions);
+        if (valid.failed) {
+            return fail(describeRejection(valid.error));
+        }
+        const game = createPending(GameId.create(), seated.value, valid.value);
         this._pending.set(game.id, game);
         this._notices.delete(player);
         this.publish([player, ...this.lobbyWatchers()]);

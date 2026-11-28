@@ -1,6 +1,7 @@
 import { Option } from "@repo/depot/option";
 import { resultToWire, type ResultWire } from "@repo/depot/schemaUtility";
 import { unwrapOrAddIssue } from "@repo/depot/zodHelpers";
+import { defaultDrawOptions, drawOptionsSchema } from "@repo/mille-bornes-core/drawOptions";
 import { gameLengthSchema } from "@repo/mille-bornes-core/game";
 import { GameId, PlayerId } from "@repo/mille-bornes-core/ids";
 import { playerCommandSchema } from "@repo/mille-bornes-core/schemas";
@@ -75,8 +76,11 @@ const sessionRouter = t.router({
 
 
 const lobbyRouter = t.router({
-    createGame: authed.mutation(async ({ ctx }) => {
-        return resultToWire(await ctx.hub.createGame(ctx.player));
+    createGame: authed
+    .input(z.object({ drawOptions: drawOptionsSchema }).optional())
+    .mutation(async ({ ctx, input }) => {
+        const drawOptions = input?.drawOptions ?? defaultDrawOptions;
+        return resultToWire(await ctx.hub.createGame(ctx.player, drawOptions));
     }),
 
     join: authed
