@@ -181,6 +181,40 @@ function emptyDrawPile(
 }
 
 
+/**
+ * A 4-seat game on Ann's turn in which every safety is played and every 200 is
+ * on a zone.  Team 1 is at 975 miles with five 25s; team 0 has
+ * `team0TwentyFives` 25s and is at 975 with five, else 950.  Ann holds
+ * `annHand`, Bob a 100, Cy a 75 and Di a Gasoline; the hazards and remedies no
+ * part places are out of play.  So once both teams are at 975 with every 25
+ * played, nothing in circulation can be played.
+ */
+function nothingToPlay(
+    config: GameConfig,
+    team0TwentyFives: 4 | 5,
+    annHand: ReadonlyArray<Card>,
+    parts: Partial<GameParts> = {}
+): Game {
+    const twentyFives = (n: number): Array<DistanceCard> => {
+        return Array.from({ length: n }, () => Card.dist25);
+    };
+    const zone = (safeties: ReadonlyArray<SafetyCard>, n: number): DrivingZone => ({
+        ...rollingAt(...twentyFives(n), Card.dist200, Card.dist200, ...hundreds(4), Card.dist50),
+        safeties: safeties.map((card) => ({ card, coupFourre: false })),
+    });
+    return buildGame({
+        config,
+        hands: [annHand, [Card.dist100], [Card.dist75], [Card.gasoline]],
+        zones: [
+            zone([Card.rightOfWay, Card.extraTank], team0TwentyFives),
+            zone([Card.punctureProof, Card.drivingAce], 5),
+        ],
+        unplaced: "OutOfPlay",
+        ...parts,
+    });
+}
+
+
 const annHand = [
     Card.roll, Card.dist75, Card.dist100, Card.drivingAce, Card.accident, Card.dist25, Card.repairs,
 ];
@@ -909,6 +943,38 @@ describe("engine", () => {
                 const next = applySystemCommand(cleared, startRace(createDeck("Reduced"))).throwIfFailed().game;
                 expect(next.outOfPlay).toEqual([]);
                 expect(next.reshuffles).toBe(0);
+            });
+
+
+            it("ends the race with cause NoPlays at the turn start that finds nothing playable", () => {
+                // Ann drives the last 25 to 975; the draw pile still holds a card.
+                const g = nothingToPlay(replenishing.four, 4, [Card.dist25, Card.dist75], {
+                    drawPile: [Card.dist50],
+                });
+                const { game, events } = play(g, ann, { type: "Drive", card: Card.dist25 });
+                expect(events.map((e) => e.type)).toEqual(["DistancePlayed", "RaceEnded"]);
+                expect(resultOf(game).outcome).toEqual({
+                    kind:            "Exhausted",
+                    winner:          "Tie",
+                    extensionCaller: null,
+                    cause:           "NoPlays",
+                });
+                expect(game.players.map((p) => p.hand.length)).toEqual([1, 1, 1, 1]);
+            });
+
+
+            it("goes on after a draw of the last card while a discard can still be played", () => {
+                // Bob draws the last card; nobody holds a playable card, but the
+                // 25 and the 50s on the discard pile can still take team 0 home.
+                const g = nothingToPlay(replenishing.four, 4, [Card.dist75, Card.gasoline], {
+                    drawPile:    [Card.dist50],
+                    discardPile: [Card.dist25],
+                });
+                const { game, events } = play(g, ann, { type: "Discard", card: Card.dist75 });
+                expect(events.map((e) => e.type))
+                .toEqual(["CardDiscarded", "TurnStarted", "CardDrawn"]);
+                expect(game.drawPile).toEqual([]);
+                expect(game.phase).toEqual({ kind: "Turn", player: bob });
             });
 
         });
@@ -1956,23 +2022,19 @@ describe("engine", () => {
 
 
         it("prefers NoPlays when the race is also dead", () => {
-            // Team 0 is at 975, so its 50s overshoot; every 25 is discarded,
-            // every safety is on team 2's zone, and no remedy is needed.
-            const fifties = Array.from({ length: 5 }, () => Card.dist50);
-            const twentyFives = Array.from({ length: 9 }, () => Card.dist25);
-            const g = emptyDrawPile(
-                drawing.six,
-                [[Card.gasoline, ...fifties], [Card.repairs]],
-                [...twentyFives, ...fifties.slice(1)],
-                { reshuffles: 2 }
+            // Both teams are at 975 with every 25 played, so no distance card
+            // fits; every safety is played and every hazard is out of play.
+            const g = nothingToPlay(
+                drawing.four, 5, [Card.gasoline, Card.dist50], { reshuffles: 2 }
             );
             const { game, events } = play(g, ann, { type: "Discard", card: Card.gasoline });
-            expect(game.players[1]!.hand).toEqual([Card.repairs]);
+            expect(game.drawPile).toEqual([]);
+            expect(game.players[1]!.hand).toEqual([Card.dist100]);
             expect(events.map((e) => e.type)).toEqual(["CardDiscarded", "RaceEnded"]);
             expect(resultOf(game).outcome).toEqual({
                 kind:            "Exhausted",
-                winner:          team0,
-                extensionCaller: team0,
+                winner:          "Tie",
+                extensionCaller: null,
                 cause:           "NoPlays",
             });
         });

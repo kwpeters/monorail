@@ -104,12 +104,13 @@ function hasDrawStep(g: Game): boolean {
 }
 
 
-// After a turn's automatic draw: when it took the last card and left a dead
-// position (see `isDeadPosition()`), the race ends at once as Exhausted, so
-// nobody has to make a pointless discard.  A draw that waits for a reshuffle
-// goes on.
+// After a turn's automatic draw in classic mode: when it took the last card
+// and left a dead position (see `isDeadPosition()`), the race ends at once as
+// Exhausted, so nobody has to make a pointless discard.  With the replenish
+// option on, a draw moves a card within circulation, which changes nothing
+// `nextTurn()` has already checked.
 function endIfDead(drawn: Applied): Applied {
-    return drawn.game.phase.kind !== "Replenishing" && isDeadPosition(drawn.game) ?
+    return !drawn.game.config.drawOptions.replenish && isDeadPosition(drawn.game) ?
         finishRace(drawn.game, exhausted(drawn.game, "NoPlays"), drawn.events) :
         drawn;
 }
@@ -220,10 +221,9 @@ function finishRace(
 /**
  * Starts the turn of the next player who holds cards, or ends the race as
  * Exhausted: with cause NoPlays when nobody holds cards or the race is dead
- * (see `isDeadPosition()`: the draw pile is empty and nobody can do anything
- * but discard), else with cause DeckRanOut when the draw pile is empty and
- * every reshuffle is used.  When there is no draw step, `startTurn()` runs
- * the dead check again after its draw.
+ * (see `isDeadPosition()`), else with cause DeckRanOut when the draw pile is
+ * empty and every reshuffle is used.  In classic mode `startTurn()` runs the
+ * dead check again after its draw.
  * @param g - The game
  * @param from - The index in `g.players` to start looking from (inclusive)
  * @param events - The events so far; the new ones are appended
@@ -592,10 +592,8 @@ function replenishDrawPile(g: Game, cards: unknown): Result<Applied, Rejection> 
         phase:       { kind: "Turn", player },
     };
     const replenished: GameEvent = { type: "DrawPileReplenished", count: cards.length };
-    const drawn = afterDraw(drawCard(refilled, index, [replenished], replacement), index, replacement);
-    // Without a draw step, a turn's draw was the automatic one of startTurn().
     return new SucceededResult(
-        replacement || g.config.drawOptions.drawFromDiscard ? drawn : endIfDead(drawn)
+        afterDraw(drawCard(refilled, index, [replenished], replacement), index, replacement)
     );
 }
 

@@ -1,5 +1,5 @@
 import { type Result } from "@repo/depot/result";
-import { Card, type DistanceCard } from "./card.mjs";
+import { Card, hazardCardSchema, type DistanceCard, type SafetyCard } from "./card.mjs";
 import { type Applied, type PlayerCommand, type SystemCommand } from "./commands.mjs";
 import { isDeadPosition } from "./deadPosition.mjs";
 import { newZone, type DrivingZone } from "./drivingZone.mjs";
@@ -9,7 +9,8 @@ import { checkInvariants } from "./invariants.mjs";
 import { type PlayerId, type TeamIndex } from "./ids.mjs";
 import { type Rejection } from "./rejection.mjs";
 import {
-    buildGame, deepFreeze, oneOnOne, scoresTheLongWay, seatFor, twoByTwo, type GameParts
+    buildGame, deepFreeze, oneOnOne, scoresTheLongWay, seatFor, twoByTwo, withDrawOptions,
+    type GameParts
 } from "./testHelpers.mjs";
 import { eventsFor } from "./view.mjs";
 
@@ -172,6 +173,102 @@ describe("isDeadPosition()", () => {
     it("is false when a team needs a Roll and a player holds one", () => {
         const zones = [{ ...at950(), status: { kind: "NeedsRoll" } as const }, at950()];
         expect(isDeadPosition(stuckGame({ zones, hands: withHand(0, [Card.roll]) }))).toBeFalse();
+    });
+
+
+    describe("with the replenish option on", () => {
+
+        const replenishing = withDrawOptions(
+            twoByTwo(), { replenish: true, drawFromDiscard: false }
+        );
+        const twentyFives = (n: number): Array<DistanceCard> => {
+            return Array.from({ length: n }, () => Card.dist25);
+        };
+        /** 800 miles; two such zones hold every 200. */
+        const at800: Array<DistanceCard> = [
+            Card.dist200, Card.dist200, Card.dist100, Card.dist100, Card.dist100, Card.dist100,
+        ];
+        const zone = (
+            safeties: Array<SafetyCard>,
+            ...distance: Array<DistanceCard>
+        ): DrivingZone => ({
+            ...rollingAt(...distance),
+            safeties: safeties.map((card) => ({ card, coupFourre: false })),
+        });
+        const at975 = (safeties: Array<SafetyCard>): DrivingZone => {
+            return zone(safeties, ...twentyFives(5), ...at800, Card.dist50);
+        };
+        const team0At975 = at975([Card.rightOfWay, Card.extraTank]);
+
+
+        /**
+         * Both teams are at 975 with every 25 and every safety played, and the
+         * hazards and remedies no hand holds are out of play: nothing in
+         * circulation can be played, though the discard pile holds 50s, 75s
+         * and 100s.
+         */
+        function deadGame(parts: Partial<GameParts> = {}): Game {
+            return buildGame({
+                config:   replenishing,
+                hands:    [[Card.dist75, Card.gasoline], [Card.dist100], [Card.roll], []],
+                zones:    [team0At975, at975([Card.punctureProof, Card.drivingAce])],
+                unplaced: "OutOfPlay",
+                ...parts,
+            });
+        }
+
+
+        it("is true when every team is at 975 and all ten 25s are played", () => {
+            expect(isDeadPosition(deadGame())).toBeTrue();
+        });
+
+
+        it("is false when the tenth 25 is still on the discard pile", () => {
+            const fourTwentyFives = zone(
+                [Card.punctureProof, Card.drivingAce], ...twentyFives(4), ...at800, Card.dist75
+            );
+            const game = deadGame({
+                zones:       [team0At975, fourTwentyFives],
+                discardPile: [Card.dist25],
+            });
+            expect(isDeadPosition(game)).toBeFalse();
+        });
+
+
+        it("is false while a safety is in circulation", () => {
+            for (const pile of ["discardPile", "drawPile"] as const) {
+                const game = deadGame({
+                    zones:  [team0At975, at975([Card.punctureProof])],
+                    [pile]: [Card.drivingAce],
+                });
+                expect(isDeadPosition(game)).withContext(pile).toBeFalse();
+            }
+        });
+
+
+        it("is false when a hazard can hit a team", () => {
+            // Team 1 has no Right of Way.
+            expect(isDeadPosition(deadGame({ discardPile: [Card.stop] }))).toBeFalse();
+        });
+
+
+        it("does not count the out-of-play pile", () => {
+            const game = deadGame();
+            expect(hazardCardSchema.options.every((h) => game.outOfPlay.includes(h))).toBeTrue();
+            expect(isDeadPosition(game)).toBeTrue();
+        });
+
+
+        it("keeps the classic check in classic mode", () => {
+            const classic = (drawPile: Array<Card>): Game => {
+                return deadGame({ config: twoByTwo(), unplaced: "DiscardPile", drawPile });
+            };
+            expect(isDeadPosition(classic([]))).toBeTrue();
+            expect(isDeadPosition(classic([Card.dist75]))).toBeFalse();
+            // Not so with the replenish option on: the draw pile is in circulation.
+            expect(isDeadPosition(deadGame({ drawPile: [Card.dist75] }))).toBeTrue();
+        });
+
     });
 
 });
