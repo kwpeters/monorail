@@ -74,6 +74,7 @@ describe("rejection", () => {
                 { reason: "NoSuchSeat" },
                 { reason: "SeatAlreadyJoined" },
                 { reason: "OrganizerCannotLeave" },
+                { reason: "DrawFromDiscardNeedsReplenish" },
             ];
             for (const rejection of rejections) {
                 const text = describeRejection(rejection);
@@ -119,6 +120,8 @@ describe("rejection", () => {
             .toBe("You have already joined this game.");
             expect(describeRejection({ reason: "OrganizerCannotLeave" }))
             .toBe("You started this game, so you can't leave it.");
+            expect(describeRejection({ reason: "DrawFromDiscardNeedsReplenish" }))
+            .toBe("Drawing from the discard pile needs the discard pile to replenish the draw pile.");
         });
 
 

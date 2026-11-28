@@ -118,7 +118,6 @@ describe("pendingView", () => {
         });
 
 
-
         it("lists names in seat order, robots included, and names the organizer", () => {
             const summary = pendingSummary(build(robo, b));
             expect(summary.id).toBe(gameId);
