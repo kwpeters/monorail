@@ -14,7 +14,8 @@ import { nameOf, subjectOf, teamLabel } from "./teamName.mjs";
  * @param result - The race's result
  * @param viewerTeam - The viewer's team
  * @returns For example "Team 2 completed the trip." or, for the viewer's own
- * team, "Your team completed the trip!"
+ * team, "Your team completed the trip!"; a race that ended with no play left
+ * or with the deck run out (see `ExhaustedCause`) says which
  */
 export function describeRaceResult(result: RaceResult, viewerTeam: TeamIndex): string {
     const { outcome } = result;
@@ -23,12 +24,15 @@ export function describeRaceResult(result: RaceResult, viewerTeam: TeamIndex): s
             "Your team completed the trip!" :
             `${teamLabel(outcome.team)} completed the trip.`;
     }
+    const why = outcome.cause === "DeckRanOut" ?
+        "The deck ran out for the third time" :
+        "No team could play another card";
     if (outcome.winner === "Tie") {
-        return "No team could play another card, and it is a tie.";
+        return `${why}, and it is a tie.`;
     }
     return outcome.winner === viewerTeam ?
-        "No team could play another card, and your team was farthest ahead!" :
-        `No team could play another card, and ${teamLabel(outcome.winner)} was farthest ahead.`;
+        `${why}, and your team was farthest ahead!` :
+        `${why}, and ${teamLabel(outcome.winner)} was farthest ahead.`;
 }
 
 
@@ -93,5 +97,10 @@ export function describeEvent(e: GameEvent, view: PlayerView): string {
             return `Race over! ${describeRaceResult(e.result, view.me.team)}`;
         case "GameEnded":
             return `${teamLabel(e.winner)} wins the game!`;
+        case "DiscardTaken":
+            return `${who(e.player)} took ${label(e.card)} from the discard pile.`;
+        case "DrawPileReplenished":
+            return `The discards were shuffled into a new draw pile of ${e.count} ` +
+                (e.count === 1 ? "card." : "cards.");
     }
 }

@@ -10,7 +10,7 @@ import { variantForSeatCount } from "@repo/mille-bornes-core/variant";
 import { eventsFor, viewFor, type PlayerView } from "@repo/mille-bornes-core/view";
 import { describe, expect, it } from "vitest";
 import {
-    annId, bobId, extensionOffer, midRace, play, setUp
+    annId, bobId, drawStep, extensionOffer, midRace, play, reshuffleSeenBy, setUp
 } from "../testing/engineBatches.mjs";
 import { team } from "../testing/viewFixtures.mjs";
 import { rollingZone } from "../testing/zoneFixtures.mjs";
@@ -88,6 +88,16 @@ const dealt = annsEvents(
     (g) => applySystemCommand(g, { type: "StartNextRace", deck }).throwIfFailed()
 );
 
+const annTakes = annsEvents(
+    drawStep("Ann", ["25"], ["50", "Roll"]),
+    (g) => applyPlayerCommand(g, annId, { type: "DrawFromDiscard" }).throwIfFailed()
+);
+const bobTakes = annsEvents(
+    drawStep("Bob", ["25"], ["50", "Roll"]),
+    (g) => applyPlayerCommand(g, bobId, { type: "DrawFromDiscard" }).throwIfFailed()
+);
+const reshuffled = reshuffleSeenBy(drawStep("Bob", [], ["50", "Roll", "25", "Stop"]), "Ann").events;
+
 const view: PlayerView = viewFor(midRace, annId).throwIfFailed();
 
 const hand: Anchor = { kind: "Hand" };
@@ -141,12 +151,17 @@ const table: Record<GameEvent["type"], readonly [GameEvent, ReadonlyArray<Step>]
             { kind: "Pulse", target: theirs, tone: "Gold", big: true, ms: 900 }
         ]
     ],
-    CardDiscarded:     [eventOf(discard, "CardDiscarded"), [fly("25", hand, discardPile)]],
-    ExtensionOffered:  [eventOf(offered, "ExtensionOffered"), [pulse(ours, "Info")]],
-    ExtensionCalled:   [eventOf(called, "ExtensionCalled"), [pulse(ours, "Info")]],
-    ExtensionDeclined: [eventOf(declined.events, "ExtensionDeclined"), [pulse(ours, "Info")]],
-    RaceEnded:         [eventOf(declined.events, "RaceEnded"), [pause]],
-    GameEnded:         [eventOf(gameEnded, "GameEnded"), [pause]]
+    CardDiscarded:       [eventOf(discard, "CardDiscarded"), [fly("25", hand, discardPile)]],
+    ExtensionOffered:    [eventOf(offered, "ExtensionOffered"), [pulse(ours, "Info")]],
+    ExtensionCalled:     [eventOf(called, "ExtensionCalled"), [pulse(ours, "Info")]],
+    ExtensionDeclined:   [eventOf(declined.events, "ExtensionDeclined"), [pulse(ours, "Info")]],
+    RaceEnded:           [eventOf(declined.events, "RaceEnded"), [pause]],
+    GameEnded:           [eventOf(gameEnded, "GameEnded"), [pause]],
+    DiscardTaken:        [eventOf(annTakes, "DiscardTaken"), [fly("Roll", discardPile, hand)]],
+    DrawPileReplenished: [
+        eventOf(reshuffled, "DrawPileReplenished"),
+        [fly(undefined, discardPile, drawPile)]
+    ]
 };
 /* eslint-enable @typescript-eslint/naming-convention */
 
@@ -188,6 +203,12 @@ describe("stepsFor", () => {
         expect(steps).toHaveLength(1);
         expect(steps[0]).toMatchObject({ kind: "Fly", from: drawPile, to: hand });
         expect(steps[0]!.kind === "Fly" && steps[0]!.card.isSome).toBe(true);
+    });
+
+
+    it("flies the card another player takes face up, from the discard pile to their seat", () => {
+        expect(stepsFor(eventOf(bobTakes, "DiscardTaken"), view))
+        .toEqual([fly("Roll", discardPile, bobsSeat)]);
     });
 
 

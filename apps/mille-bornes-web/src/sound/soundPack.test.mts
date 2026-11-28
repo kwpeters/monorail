@@ -9,7 +9,7 @@ import { PlayerName } from "@repo/mille-bornes-core/playerName";
 import { eventsFor, type PlayerView } from "@repo/mille-bornes-core/view";
 import { describe, expect, it } from "vitest";
 import {
-    annId, arrange, bobId, extensionOffer, midRace, play, setUp, viewOf
+    annId, arrange, bobId, drawStep, extensionOffer, midRace, play, reshuffleSeenBy, setUp, viewOf
 } from "../testing/engineBatches.mjs";
 import { team } from "../testing/viewFixtures.mjs";
 import { blockedZone, rollingZone } from "../testing/zoneFixtures.mjs";
@@ -83,6 +83,13 @@ const declined = applyPlayerCommand(extensionOffer, annId, { type: "DeclineExten
 .throwIfFailed();
 const quick: Game = { ...extensionOffer, config: { ...extensionOffer.config, length: "Quick" } };
 const gameEnded = eventsOf(quick, annId, { type: "DeclineExtension" });
+const annTakes = eventsOf(
+    drawStep("Ann", ["25"], ["50", "Roll"]), annId, { type: "DrawFromDiscard" }
+);
+const bobTakes = eventsOf(
+    drawStep("Bob", ["25"], ["50", "Roll"]), bobId, { type: "DrawFromDiscard" }
+);
+const reshuffled = reshuffleSeenBy(drawStep("Bob", [], ["50", "Roll", "25", "Stop"]), "Ann").events;
 const dealt = eventsFor(annId, applySystemCommand(
     declined.game,
     {
@@ -137,21 +144,23 @@ describe("soundsFor", () => {
     // Each is the sounds Ann hears for an event as her screen receives it.
     /* eslint-disable @typescript-eslint/naming-convention */
     const table: Record<GameEvent["type"], readonly [GameEvent, ReadonlyArray<SoundName>]> = {
-        RaceDealt:         [eventOf(dealt, "RaceDealt"), []],
-        TurnStarted:       [eventOf(bobDrives, "TurnStarted"), ["yourTurn"]],
-        CardDrawn:         [eventOf(bobDrives, "CardDrawn"), ["draw"]],
-        DistancePlayed:    [eventOf(annDrives, "DistancePlayed"), ["drive"]],
-        HazardPlayed:      [eventOf(attacked, "HazardPlayed"), ["hazard"]],
-        HazardLanded:      [eventOf(landed, "HazardLanded"), ["hazard"]],
-        RemedyPlayed:      [eventOf(repaired, "RemedyPlayed"), ["remedy"]],
-        SafetyPlayed:      [eventOf(safety, "SafetyPlayed"), ["safety"]],
-        CoupFourrePlayed:  [eventOf(coupFourre, "CoupFourrePlayed"), ["coupFourre"]],
-        CardDiscarded:     [eventOf(discarded, "CardDiscarded"), ["discard"]],
-        ExtensionOffered:  [eventOf(offered, "ExtensionOffered"), ["yourTurn"]],
-        ExtensionCalled:   [eventOf(called, "ExtensionCalled"), []],
-        ExtensionDeclined: [eventOf(declined.events, "ExtensionDeclined"), []],
-        RaceEnded:         [eventOf(declined.events, "RaceEnded"), ["raceWon"]],
-        GameEnded:         [eventOf(gameEnded, "GameEnded"), ["gameOver"]]
+        RaceDealt:           [eventOf(dealt, "RaceDealt"), []],
+        TurnStarted:         [eventOf(bobDrives, "TurnStarted"), ["yourTurn"]],
+        CardDrawn:           [eventOf(bobDrives, "CardDrawn"), ["draw"]],
+        DistancePlayed:      [eventOf(annDrives, "DistancePlayed"), ["drive"]],
+        HazardPlayed:        [eventOf(attacked, "HazardPlayed"), ["hazard"]],
+        HazardLanded:        [eventOf(landed, "HazardLanded"), ["hazard"]],
+        RemedyPlayed:        [eventOf(repaired, "RemedyPlayed"), ["remedy"]],
+        SafetyPlayed:        [eventOf(safety, "SafetyPlayed"), ["safety"]],
+        CoupFourrePlayed:    [eventOf(coupFourre, "CoupFourrePlayed"), ["coupFourre"]],
+        CardDiscarded:       [eventOf(discarded, "CardDiscarded"), ["discard"]],
+        ExtensionOffered:    [eventOf(offered, "ExtensionOffered"), ["yourTurn"]],
+        ExtensionCalled:     [eventOf(called, "ExtensionCalled"), []],
+        ExtensionDeclined:   [eventOf(declined.events, "ExtensionDeclined"), []],
+        RaceEnded:           [eventOf(declined.events, "RaceEnded"), ["raceWon"]],
+        GameEnded:           [eventOf(gameEnded, "GameEnded"), ["gameOver"]],
+        DiscardTaken:        [eventOf(annTakes, "DiscardTaken"), ["draw"]],
+        DrawPileReplenished: [eventOf(reshuffled, "DrawPileReplenished"), ["draw"]]
     };
     /* eslint-enable @typescript-eslint/naming-convention */
 
@@ -178,6 +187,29 @@ describe("soundsFor", () => {
                 eventsOf(midRace, annId, { type: "Drive", card: "50" }, bobId), "CardDrawn"
             );
             expect(soundsFor(forBob, bobView)).toEqual(["draw"]);
+        });
+
+    });
+
+
+    describe("a draw from the discard pile", () => {
+
+        it("is heard only by the player who took the card", () => {
+            expect(soundsFor(eventOf(annTakes, "DiscardTaken"), annView)).toEqual(["draw"]);
+            const bobs = eventOf(bobTakes, "DiscardTaken");
+            expect(bobs).toMatchObject({ player: bobId, card: "Roll" });
+            expect(soundsFor(bobs, annView)).toEqual([]);
+        });
+
+    });
+
+
+    describe("a reshuffle", () => {
+
+        it("sounds the same to everyone, whoever drew", () => {
+            const event = eventOf(reshuffled, "DrawPileReplenished");
+            expect(soundsFor(event, annView)).toEqual(["draw"]);
+            expect(soundsFor(event, bobView)).toEqual(["draw"]);
         });
 
     });
@@ -216,7 +248,9 @@ describe("soundsFor", () => {
             const tie: GameEvent = {
                 type:   "RaceEnded",
                 result: {
-                    outcome: { kind: "Exhausted", winner: "Tie", extensionCaller: null },
+                    outcome: {
+                        kind: "Exhausted", winner: "Tie", extensionCaller: null, cause: "NoPlays"
+                    },
                     scores:  []
                 }
             };

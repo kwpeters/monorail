@@ -66,8 +66,12 @@ function canLag(shown: PlayerView, live: PlayerView): boolean {
 }
 
 
+// The cards the viewer takes into their hand, from either pile.
 function drawnBy(view: PlayerView, events: ReadonlyArray<GameEvent>): ReadonlyArray<Card> {
     return events.flatMap((e) => {
+        if (e.type === "DiscardTaken") {
+            return e.player === view.me.id ? [e.card] : [];
+        }
         return e.type === "CardDrawn" && e.player === view.me.id && e.card !== null ? [e.card] : [];
     });
 }
@@ -166,9 +170,9 @@ function withTeam(shown: PlayerView, after: PlayerView, team: TeamIndex): Player
 
 /**
  * Shows the part of a batch's result that a step brings: a flight out of
- * the draw pile its count, a flight onto the discard pile its top, a flight
- * or a pulse on a lane that team's lane.  The turn and the rest wait for the
- * batch to land.
+ * or onto the draw pile its count, a flight out of or onto the discard pile
+ * its top (the card below one that was taken), a flight or a pulse on a lane
+ * that team's lane.  The turn and the rest wait for the batch to land.
  * @param shown - What the table shows
  * @param after - The view the batch arrived with
  * @param step - The step that landed (a flight) or started (a pulse)
@@ -179,8 +183,12 @@ export function reveal(shown: PlayerView, after: PlayerView, step: Step): Player
         case "Fly": {
             const v: PlayerView = {
                 ...shown,
-                ...(step.from.kind === "DrawPile" ? { drawPileCount: after.drawPileCount } : {}),
-                ...(step.to.kind === "DiscardPile" ? { discardTop: after.discardTop } : {})
+                ...(step.from.kind === "DrawPile" || step.to.kind === "DrawPile" ?
+                    { drawPileCount: after.drawPileCount } :
+                    {}),
+                ...(step.from.kind === "DiscardPile" || step.to.kind === "DiscardPile" ?
+                    { discardTop: after.discardTop } :
+                    {})
             };
             return step.to.kind === "Team" ? withTeam(v, after, step.to.team) : v;
         }
@@ -205,7 +213,8 @@ export function revealStep(table: ShownTable, step: Step): ShownTable {
     if (head === undefined || !(table.playing.isSome && table.playing.value === head.id)) {
         return table;
     }
-    const drew = step.kind === "Fly" && step.from.kind === "DrawPile" && step.to.kind === "Hand" ?
+    const drew = step.kind === "Fly" && step.to.kind === "Hand" &&
+        (step.from.kind === "DrawPile" || step.from.kind === "DiscardPile") ?
         step.card :
         NoneOption.get();
     const at = drew.isSome ? head.drawn.indexOf(drew.value) : -1;

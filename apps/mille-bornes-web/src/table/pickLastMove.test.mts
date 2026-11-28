@@ -8,7 +8,9 @@ import { variantForSeatCount } from "@repo/mille-bornes-core/variant";
 import { viewFor } from "@repo/mille-bornes-core/view";
 import { describe, expect, it } from "vitest";
 import { describeEvent } from "../text/describeEvent.mjs";
-import { annId, bobId, midRace, setUp, stopAlreadyAnswered } from "../testing/engineBatches.mjs";
+import {
+    annId, bobId, drawStep, midRace, reshuffleSeenBy, setUp, stopAlreadyAnswered
+} from "../testing/engineBatches.mjs";
 import { team } from "../testing/viewFixtures.mjs";
 import { rollingZone } from "../testing/zoneFixtures.mjs";
 import { pickLastMove } from "./pickLastMove.mjs";
@@ -63,6 +65,27 @@ describe("pickLastMove", () => {
         .throwIfFailed();
         expect(typesOf(events)).toEqual(["CardDiscarded", "TurnStarted", "CardDrawn"]);
         expect(pickedType(events)).toBe("CardDiscarded");
+    });
+
+
+    it("shows a taken discard as the last move", () => {
+        const { game, events } = applyPlayerCommand(
+            drawStep("Ann", ["25"], ["50", "Roll"]), annId, { type: "DrawFromDiscard" }
+        ).throwIfFailed();
+        expect(typesOf(events)).toEqual(["DiscardTaken"]);
+        expect(pickedType(events)).toBe("DiscardTaken");
+        expect(textOf(game, events)).toBe("You took Roll from the discard pile.");
+    });
+
+
+    it("shows a reshuffle as the last move, not the draw after it", () => {
+        const { events, view } = reshuffleSeenBy(
+            drawStep("Ann", [], ["50", "Roll", "25", "Stop"]), "Ann"
+        );
+        expect(typesOf(events)).toEqual(["DrawPileReplenished", "CardDrawn"]);
+        expect(pickedType(events)).toBe("DrawPileReplenished");
+        expect(pickLastMove(events).match((e) => describeEvent(e, view), () => ""))
+        .toBe("The discards were shuffled into a new draw pile of 3 cards.");
     });
 
 

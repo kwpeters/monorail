@@ -1,7 +1,7 @@
 import { Card } from "@repo/mille-bornes-core/card";
 import type { PlayerCommand } from "@repo/mille-bornes-core/commands";
 import type { DrivingZone } from "@repo/mille-bornes-core/drivingZone";
-import { applyPlayerCommand } from "@repo/mille-bornes-core/engine";
+import { applyPlayerCommand, applySystemCommand } from "@repo/mille-bornes-core/engine";
 import type { GameEvent } from "@repo/mille-bornes-core/events";
 import type { Game } from "@repo/mille-bornes-core/game";
 import type { PlayerId } from "@repo/mille-bornes-core/ids";
@@ -237,3 +237,54 @@ export const extensionOffer: Game = play(
     "Ann",
     { type: "Drive", card: Card.dist100 }
 );
+
+
+/**
+ * A 2-seat game with both draw options on, in one player's draw step, with
+ * chosen draw and discard piles (the top of the discard pile is its last
+ * card).
+ * @param drawer - The name of the player who draws, "Ann" or "Bob"
+ * @param drawPile - The draw pile, next card first
+ * @param discardPile - The discard pile, top card last
+ * @returns The game in that player's draw step
+ */
+export function drawStep(
+    drawer: "Ann" | "Bob",
+    drawPile: ReadonlyArray<Card>,
+    discardPile: ReadonlyArray<Card>
+): Game {
+    return {
+        ...midRace,
+        config: { ...midRace.config, drawOptions: { replenish: true, drawFromDiscard: true } },
+        drawPile,
+        discardPile,
+        phase:  { kind: "Drawing", player: drawer === "Ann" ? annId : bobId, replacement: false },
+    };
+}
+
+
+/**
+ * Has the player in a draw step draw from an empty draw pile, and the
+ * discards below the top be reshuffled into a new one (in the order they
+ * lie), as the server does: the batch has the reshuffle and the draw.
+ * @param game - The game, in a draw step with an empty draw pile
+ * @param name - The name of the seat whose screen it is
+ * @returns That seat's view before the Draw command and after the reshuffle,
+ * and the events of the reshuffle
+ */
+export function reshuffleSeenBy(game: Game, name: string): SeenMove {
+    const id = game.players.find((p) => p.seat.name === name)!.seat.id;
+    const phase = game.phase;
+    if (phase.kind !== "Drawing") {
+        throw new Error("Not in a draw step.");
+    }
+    const waiting = applyPlayerCommand(game, phase.player, { type: "Draw" }).throwIfFailed().game;
+    const { game: after, events } = applySystemCommand(
+        waiting, { type: "ReplenishDrawPile", cards: waiting.discardPile.slice(0, -1) }
+    ).throwIfFailed();
+    return {
+        before: viewFor(game, id).throwIfFailed(),
+        view:   viewFor(after, id).throwIfFailed(),
+        events: eventsFor(id, events)
+    };
+}

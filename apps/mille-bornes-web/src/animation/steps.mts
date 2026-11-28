@@ -187,6 +187,14 @@ export function stepsFor(event: GameEvent, view: PlayerView): ReadonlyArray<Step
                 { kind: "DrawPile" },
                 seatAnchor(view, event.player, view.me.team)
             )];
+        case "DiscardTaken":
+            return [fly(
+                card(event.card),
+                { kind: "DiscardPile" },
+                seatAnchor(view, event.player, view.me.team)
+            )];
+        case "DrawPileReplenished":
+            return [fly(NoneOption.get(), { kind: "DiscardPile" }, { kind: "DrawPile" })];
         case "DistancePlayed":
             return [onLane(event.player, event.card, event.team)];
         case "HazardPlayed": {

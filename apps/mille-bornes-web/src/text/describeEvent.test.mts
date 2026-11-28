@@ -83,7 +83,15 @@ describe("describeEvent", () => {
                 },
                 "Race over! Team 2 completed the trip.",
             ],
-            GameEnded:      [{ type: "GameEnded", winner: team(1) }, "Team 2 wins the game!"],
+            GameEnded:    [{ type: "GameEnded", winner: team(1) }, "Team 2 wins the game!"],
+            DiscardTaken: [
+                { type: "DiscardTaken", player: bob, card: Card.roll },
+                "Bob took Roll from the discard pile.",
+            ],
+            DrawPileReplenished: [
+                { type: "DrawPileReplenished", count: 37 },
+                "The discards were shuffled into a new draw pile of 37 cards.",
+            ],
         };
         /* eslint-enable @typescript-eslint/naming-convention */
 
@@ -149,6 +157,12 @@ describe("describeEvent", () => {
         });
 
 
+        it("says You for the card the viewer took from the discard pile", () => {
+            expect(describeEvent({ type: "DiscardTaken", player: ann, card: Card.roll }, view))
+            .toBe("You took Roll from the discard pile.");
+        });
+
+
         it("says Someone for a player the view does not know", () => {
             const event: GameEvent = {
                 type: "DistancePlayed", player: PlayerId.create(), card: Card.dist25, team: team(0),
@@ -187,21 +201,54 @@ describe("describeEvent", () => {
 
 
         it("names the team that was farthest ahead when no team could play on", () => {
-            const outcome = { kind: "Exhausted", winner: team(1), extensionCaller: null } as const;
+            const outcome = {
+                kind: "Exhausted", winner: team(1), extensionCaller: null, cause: "NoPlays",
+            } as const;
             expect(describeRaceResult({ outcome, scores: [] }, team(0)))
             .toBe("No team could play another card, and Team 2 was farthest ahead.");
         });
 
 
         it("says your team when the viewer's team was farthest ahead", () => {
-            const outcome = { kind: "Exhausted", winner: team(1), extensionCaller: null } as const;
+            const outcome = {
+                kind: "Exhausted", winner: team(1), extensionCaller: null, cause: "NoPlays",
+            } as const;
             expect(describeRaceResult({ outcome, scores: [] }, team(1)))
             .toBe("No team could play another card, and your team was farthest ahead!");
         });
 
 
+        it("tells the viewer their team led when the deck ran out", () => {
+            const outcome = {
+                kind: "Exhausted", winner: team(1), extensionCaller: null, cause: "DeckRanOut",
+            } as const;
+            expect(describeRaceResult({ outcome, scores: [] }, team(1)))
+            .toBe("The deck ran out for the third time, and your team was farthest ahead!");
+        });
+
+
+        it("names the team that led when the deck ran out", () => {
+            const outcome = {
+                kind: "Exhausted", winner: team(1), extensionCaller: null, cause: "DeckRanOut",
+            } as const;
+            expect(describeRaceResult({ outcome, scores: [] }, team(0)))
+            .toBe("The deck ran out for the third time, and Team 2 was farthest ahead.");
+        });
+
+
+        it("says so when the deck ran out in a tie", () => {
+            const outcome = {
+                kind: "Exhausted", winner: "Tie", extensionCaller: null, cause: "DeckRanOut",
+            } as const;
+            expect(describeRaceResult({ outcome, scores: [] }, team(0)))
+            .toBe("The deck ran out for the third time, and it is a tie.");
+        });
+
+
         it("says so when no team could play on in a tie", () => {
-            const outcome = { kind: "Exhausted", winner: "Tie", extensionCaller: null } as const;
+            const outcome = {
+                kind: "Exhausted", winner: "Tie", extensionCaller: null, cause: "NoPlays",
+            } as const;
             expect(describeRaceResult({ outcome, scores: [] }, team(0)))
             .toBe("No team could play another card, and it is a tie.");
         });
@@ -220,13 +267,17 @@ describe("describeEvent", () => {
 
 
         it("is the team farthest ahead when no team could play on", () => {
-            const outcome = { kind: "Exhausted", winner: team(1), extensionCaller: null } as const;
+            const outcome = {
+                kind: "Exhausted", winner: team(1), extensionCaller: null, cause: "NoPlays",
+            } as const;
             expect(raceWinner({ outcome, scores: [] }).toNullable(null)).toBe(1);
         });
 
 
         it("is nobody in a tie", () => {
-            const outcome = { kind: "Exhausted", winner: "Tie", extensionCaller: null } as const;
+            const outcome = {
+                kind: "Exhausted", winner: "Tie", extensionCaller: null, cause: "NoPlays",
+            } as const;
             expect(raceWinner({ outcome, scores: [] }).toNullable(null)).toBeNull();
         });
 

@@ -4,7 +4,7 @@ import type { PlayerView } from "@repo/mille-bornes-core/view";
 import { describe, expect, it } from "vitest";
 import type { EventBatch } from "../state/screenStore.mjs";
 import {
-    annPlays, bobDrivesToAnn, bobId, midRace, seenBy, setUp, viewOf
+    annPlays, bobDrivesToAnn, bobId, drawStep, midRace, reshuffleSeenBy, seenBy, setUp, viewOf
 } from "../testing/engineBatches.mjs";
 import { team, withPhase } from "../testing/viewFixtures.mjs";
 import { rollingZone } from "../testing/zoneFixtures.mjs";
@@ -217,6 +217,118 @@ describe("shownTable", () => {
             expect(milesOf(reveal(bob.before, bob.view, pulse))).toEqual(milesOf(bob.view));
             const hold: Step = { kind: "Hold", card: "Stop", at: bobs, tone: "Bad", ms: 1 };
             expect(reveal(bob.before, bob.view, hold)).toBe(bob.before);
+        });
+
+    });
+
+
+    describe("a draw from the discard pile", () => {
+
+        // Ann or Bob takes the Roll that tops the discard pile of 50, Roll.
+        const annTakes = seenBy(
+            drawStep("Ann", ["25"], ["50", "Roll"]), "Ann", { type: "DrawFromDiscard" }, "Ann"
+        );
+        const bobTakes = seenBy(
+            drawStep("Bob", ["25"], ["50", "Roll"]), "Bob", { type: "DrawFromDiscard" }, "Ann"
+        );
+        const playing = (screen: typeof annTakes): ShownTable => startBatch(
+            arrive(
+                shownTable(screen.before, []),
+                [{ id: 1, events: screen.events }],
+                screen.view,
+                false
+            ),
+            1
+        );
+
+
+        it("shows the next card down as the top when the card leaves the pile", () => {
+            const [flight] = stepsForBatch(bobTakes.events, bobTakes.view) as [Step];
+            expect(flight).toMatchObject({ from: { kind: "DiscardPile" } });
+            expect(bobTakes.before.discardTop).toBe("Roll");
+            expect(reveal(bobTakes.before, bobTakes.view, flight).discardTop).toBe("50");
+            const emptied = seenBy(
+                drawStep("Bob", ["25"], ["Roll"]), "Bob", { type: "DrawFromDiscard" }, "Ann"
+            );
+            const [leaves] = stepsForBatch(emptied.events, emptied.view) as [Step];
+            expect(reveal(emptied.before, emptied.view, leaves).discardTop).toBeNull();
+        });
+
+
+        it("keeps the viewer's own card hidden in the hand until it lands", () => {
+            const t = playing(annTakes);
+            expect(stillDrawing(t)).toEqual([Card.roll]);
+            const [flight] = stepsForBatch(annTakes.events, annTakes.view) as [Step];
+            expect(flight).toMatchObject({
+                from: { kind: "DiscardPile" }, to: { kind: "Hand" }
+            });
+            const landed = revealStep(t, flight);
+            expect(stillDrawing(landed)).toEqual([]);
+            expect(landed.view.discardTop).toBe("50");
+            expect(landed.view.phase).toEqual(annTakes.before.phase);
+            expect(land(landed, 1).view).toBe(annTakes.view);
+        });
+
+
+        it("hides nothing for a card another player took", () => {
+            expect(stillDrawing(playing(bobTakes))).toEqual([]);
+        });
+
+    });
+
+
+    describe("a reshuffle", () => {
+
+        // Ann or Bob draws from an empty draw pile, and the 50, Roll and 25
+        // under the discard pile's top (a Stop) become the new draw pile.
+        const discards: ReadonlyArray<Card> = ["50", "Roll", "25", "Stop"];
+        const annSees = reshuffleSeenBy(drawStep("Ann", [], discards), "Ann");
+        const bobSees = reshuffleSeenBy(drawStep("Bob", [], discards), "Ann");
+        const playing = (screen: typeof annSees): ShownTable => startBatch(
+            arrive(
+                shownTable(screen.before, []),
+                [{ id: 1, events: screen.events }],
+                screen.view,
+                false
+            ),
+            1
+        );
+
+
+        it("is the reshuffle and the draw", () => {
+            expect(annSees.events.map((e) => e.type)).toEqual(["DrawPileReplenished", "CardDrawn"]);
+            expect(annSees.before.drawPileCount).toBe(0);
+            expect(annSees.view.drawPileCount).toBe(2);
+        });
+
+
+        it("shows the new draw pile when the cards land on it", () => {
+            const [shuffle] = stepsForBatch(annSees.events, annSees.view) as [Step, Step];
+            expect(shuffle).toMatchObject({
+                from: { kind: "DiscardPile" }, to: { kind: "DrawPile" }
+            });
+            const shown = reveal(annSees.before, annSees.view, shuffle);
+            expect(shown.drawPileCount).toBe(annSees.view.drawPileCount);
+            expect(shown.discardTop).toBe("Stop");
+        });
+
+
+        it("leaves nothing hidden or stale once its flights have landed", () => {
+            const steps = stepsForBatch(annSees.events, annSees.view);
+            let t = playing(annSees);
+            expect(stillDrawing(t)).toEqual([Card.dist50]);
+            for (const step of steps) {
+                t = revealStep(t, step);
+            }
+            expect(stillDrawing(t)).toEqual([]);
+            expect(t.view.drawPileCount).toBe(annSees.view.drawPileCount);
+            expect(t.view.discardTop).toBe(annSees.view.discardTop);
+            expect(land(t, 1).view).toBe(annSees.view);
+        });
+
+
+        it("hides nothing when another player draws after it", () => {
+            expect(stillDrawing(playing(bobSees))).toEqual([]);
         });
 
     });

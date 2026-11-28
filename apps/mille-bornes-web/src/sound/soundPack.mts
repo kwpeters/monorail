@@ -181,7 +181,11 @@ export function soundsFor(event: GameEvent, view: PlayerView): ReadonlyArray<Sou
         case "TurnStarted":
             return event.player === view.me.id ? ["yourTurn"] : [];
         case "CardDrawn":
+        case "DiscardTaken":
             return event.player === view.me.id ? ["draw"] : [];
+        case "DrawPileReplenished":
+            // The owner may ask for a shuffle sound later.
+            return ["draw"];
         case "DistancePlayed":
             return withHonk(event.player, "drive");
         case "HazardPlayed":
