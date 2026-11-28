@@ -77,12 +77,14 @@ test("at 320 x 568 the menu opens over the table inside the screen, moving nothi
     await toTable(ann);
     await untilMyTurn(ann);
     // The page may scroll to the menu when it opens (after a draw it is
-    // scrolled down); the hand sticks to the screen, so only its size counts.
+    // scrolled down).  The hand sticks to the screen, so its place in the
+    // viewport is the one that must not change; the rest is placed in the
+    // document.
     const place = async (): Promise<unknown> => ann.evaluate(() => {
         const rect = (s: string): number[] => {
             const r = document.querySelector(s)!.getBoundingClientRect();
             return s === ".hand" ?
-                [r.width, r.height] :
+                [r.left, r.top, r.width, r.height] :
                 [r.left, r.top + window.scrollY, r.width, r.height];
         };
         return [".top-bar", ".scoreboard", ".piles", ".hand"].map(rect);

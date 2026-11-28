@@ -128,15 +128,13 @@ export async function untilMyTurn(page: Page): Promise<void> {
 
 
 /**
- * Draws a card by tapping the draw pile (the app brings it into view), or,
- * when the draw pile is empty and drawing is only allowed from the discard
- * pile (the reshuffles ran out), the discard pile.
+ * Draws a card by tapping the draw pile (the app brings it into view).  There
+ * is always a draw pile button in a draw step; with none, the step fails.
  * @param page - A phone at the table, in a draw step
  * @returns Once the tap is done
  */
 async function drawFromPile(page: Page): Promise<void> {
-    const pile = await drawButton(page).count() > 0 ? drawButton(page) : takeButton(page);
-    await pile.tap({ timeout: 2000 });
+    await drawButton(page).tap({ timeout: 2000 });
 }
 
 
@@ -149,8 +147,16 @@ async function drawFromPile(page: Page): Promise<void> {
  * @returns True on the player's turn
  */
 async function isMyTurn(page: Page, name: string): Promise<boolean> {
-    if ((await topBarText(page)).startsWith("Your turn")) {
+    const bar = await topBarText(page);
+    if (bar.startsWith("Your turn")) {
         return true;
+    }
+    // The chip can still be marked while the bar already says it is another
+    // player's turn (a card is in the air), or a refusal in the bar says it
+    // is not the player's turn (or a window is open): a tap then only draws
+    // another refusal, which the bar and a hazard banner would keep showing.
+    if (/^(?:Waiting for|It's .+ turn\.|Please wait)/u.test(bar)) {
+        return false;
     }
     const onTurn = await page.locator(".player.on-turn .truncate").allTextContents();
     return onTurn.includes(name);
@@ -159,8 +165,7 @@ async function isMyTurn(page: Page, name: string): Promise<boolean> {
 
 /**
  * Gets the draw pile's button, which only exists in the player's own draw step
- * (a turn's first step, or the replacement draw after a Coup Fourre) while the
- * draw pile can be drawn from.
+ * (a turn's first step, or the replacement draw after a Coup Fourre).
  * @param page - A phone at the table
  * @returns The button
  */
@@ -170,23 +175,14 @@ function drawButton(page: Page): Locator {
 
 
 /**
- * Gets the discard pile's button, which only exists in the player's own draw
- * step, when drawing from the discard pile is allowed.
+ * Tells whether a hazard window is open: the hit team's banner shows, or the
+ * top bar says what was played on whom.
  * @param page - A phone at the table
- * @returns The button
+ * @returns True while a hazard card is in flight
  */
-function takeButton(page: Page): Locator {
-    return page.getByRole("button", { name: /^Take .* from the discard pile$/u });
-}
-
-
-/**
- * Gets the piles' buttons: there are some only in the player's own draw step.
- * @param page - A phone at the table
- * @returns The draw pile's and the discard pile's buttons
- */
-function pileButtons(page: Page): Locator {
-    return drawButton(page).or(takeButton(page));
+async function hazardWindowOpen(page: Page): Promise<boolean> {
+    return await page.locator(".hazard-banner").count() > 0 ||
+        / played .+ on .+\.$/u.test(await topBarText(page));
 }
 
 
@@ -272,13 +268,22 @@ export async function playToGameOver(
                 await onOffer(page);
                 await stopHere.tap({ timeout: 2000 });
             }
-            else if (await pileButtons(page).count() > 0) {
+            else if (await drawButton(page).count() > 0) {
                 // Before the turn's play: the on-turn marker shows while
                 // drawing too, and the cards are all dimmed.  The pile, not
                 // the top bar, tells: a tap on a dimmed card puts a refusal
-                // there for 3 s.
+                // there for 3 s.  The draw is done when that pile's label (it
+                // holds the count) is gone: after a Coup Fourre the next draw
+                // step starts at once, so its button is no sign.
+                const label = (await drawButton(page).getAttribute("aria-label")) ?? "";
                 await drawFromPile(page);
-                await expect(pileButtons(page)).toHaveCount(0, { timeout: 3000 });
+                await expect(page.getByRole("button", { name: label, exact: true }))
+                .toHaveCount(0, { timeout: 3000 });
+            }
+            else if (await hazardWindowOpen(page)) {
+                // Nothing can be played in a window: a tap now only leaves a
+                // refusal in the top bar, which the banner then shows.
+                await page.waitForTimeout(50);
             }
             else if (await isMyTurn(page, name)) {
                 await takeTurn(page, onPicked);

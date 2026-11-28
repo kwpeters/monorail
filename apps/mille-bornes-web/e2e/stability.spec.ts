@@ -70,6 +70,22 @@ interface Watch {
 type WatchedWindow = Window & { stability: Watch };
 
 
+/** Words of the hazard alert (see `topBarMessage()`), which no refusal has. */
+const alertText = "If anyone on your team holds";
+
+
+/**
+ * Tells whether a banner shows the hazard alert, not a transient message.
+ * The banner shows the top bar's transient message instead while there is
+ * one (3 s), and the player's own taps on dimmed cards leave one.
+ * @param o - What the page recorded when the banner was inserted
+ * @returns True for the alert
+ */
+function isAlert(o: Opened): boolean {
+    return o.menu.text.includes(alertText);
+}
+
+
 const sizes: ReadonlyArray<readonly [string, BrowserContextOptions]> = [
     ["320 x 568", smallPhone],
     ["390 x 844", phone]
@@ -222,23 +238,34 @@ function expectStill(
 
 
 /**
- * Plays Ann on by what is on her screen until a hazard banner has come and
- * gone with its countdown seen, or the game ends.
+ * Plays Ann on by what is on her screen until a hazard banner with the alert
+ * has come and gone with its countdown seen, or the game ends.
  * @param page - Ann's phone, at the start of a game
- * @returns Whether a banner was seen
+ * @returns Whether such a banner was seen
  */
 async function playUntilBanner(page: Page): Promise<boolean> {
-    void playToGameOver(page, "Ann", { timeoutMs: 60_000 }).catch(() => undefined);
+    let playerEnded = "still playing";
+    void playToGameOver(page, "Ann", { timeoutMs: 90_000 }).then(() => {
+        playerEnded = "the game ended";
+    }, (err: unknown) => {
+        playerEnded = String(err);
+    });
     const gameOver = page.getByRole("button", { name: "Back to lobby" });
     let seen = false;
     await expect.poll(async () => {
-        const recorded = await page.evaluate(() => {
+        const recorded = await page.evaluate((words) => {
             const { opens, closes } = (window as unknown as WatchedWindow).stability;
-            return { opens: opens.filter((o) => o.countdown !== null).length, closes: closes.length };
-        });
+            const alerts = opens.filter((o) => o.countdown !== null && o.menu.text.includes(words));
+            return { opens: alerts.length, closes: closes.length };
+        }, alertText);
         seen = recorded.opens > 0 && recorded.closes > 0;
         return seen || await gameOver.isVisible() ? "done" : "playing";
-    }, { timeout: 60_000, intervals: [100] }).toBe("done");
+    }, { timeout: 90_000, intervals: [100] }).toBe("done").catch(async (err: unknown) => {
+        const piles = await page.locator(".piles").evaluate((el) => el.outerHTML).catch(() => "?");
+        throw new Error(`${String(err)}
+player: ${playerEnded}
+piles: ${piles}`);
+    });
     return seen;
 }
 
@@ -273,7 +300,7 @@ for (const [name, size] of sizes) {
     test(`at ${name}: a hazard window moves nothing and shows its countdown`, async ({
         openPhone
     }) => {
-        test.setTimeout(150_000);
+        test.setTimeout(270_000);
         const ann = await openPhone(size);
         await enterName(ann, "Ann");
         let seen = false;
@@ -291,10 +318,11 @@ for (const [name, size] of sizes) {
             }
             seen = await playUntilBanner(ann);
         }
-        expect(seen, "a hazard banner came and went in one of the games").toBe(true);
+        expect(seen, "a hazard alert came and went in one of the games").toBe(true);
 
         const { opens, closes } = await ann.evaluate(() => (window as unknown as WatchedWindow).stability);
         const opened = opens.filter((o) => o.countdown !== null);
+        expect(opened.some(isAlert), "a banner showed the hazard alert").toBe(true);
         // The hand may grow: the card that answers the hazard gets a badge.
         const table = ["top-bar", "draw-pile", "discard-pile", "team-0", "team-1"];
         for (const o of opened) {
@@ -314,7 +342,7 @@ for (const [name, size] of sizes) {
             // alert while there is one (3 s), and the harness's own taps leave
             // one: a long refusal (5 lines at 320 px) can run past the room
             // the alert's 4 lines are given, so only the alert is held to it.
-            if (o.menu.text.includes("If anyone on your team holds")) {
+            if (isAlert(o)) {
                 expect(o.menu.spill, "the banner stays over the message box")
                 .toBeLessThanOrEqual(tolerance);
             }
