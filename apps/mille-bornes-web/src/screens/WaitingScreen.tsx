@@ -5,6 +5,7 @@ import type { Screen } from "@repo/mille-bornes-game-server/screens";
 import { useEffect, useId, useRef, useState, type ReactElement } from "react";
 import { type Api } from "../api/client.mjs";
 import { voidWire } from "../api/outcomes.mjs";
+import { describeDrawOptions } from "../text/drawRules.mjs";
 import { TeamList } from "./TeamList.js";
 
 
@@ -112,6 +113,7 @@ function JoinerRoom(props: RoomProps): ReactElement {
                 {" "}to start the game...
             </p>
             <p className="format">{formatLine(pending.length)}</p>
+            <p className="format">{describeDrawOptions(pending.drawOptions)}</p>
             <TeamList
                 seats={pending.seats}
                 showKinds={false}
@@ -253,6 +255,7 @@ function OrganizerRoom(props: RoomProps): ReactElement {
                 ))}
             </div>
             <p className="format">{formatLine(pending.length)}</p>
+            <p className="format">{describeDrawOptions(pending.drawOptions)}</p>
             <TeamList
                 seats={pending.seats}
                 showKinds={true}

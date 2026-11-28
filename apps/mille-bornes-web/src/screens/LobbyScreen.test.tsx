@@ -1,3 +1,4 @@
+import { classicDrawOptions, defaultDrawOptions } from "@repo/mille-bornes-core/drawOptions";
 import { GameId } from "@repo/mille-bornes-core/ids";
 import { type PlayerName } from "@repo/mille-bornes-core/playerName";
 import { whimsicalNames } from "@repo/mille-bornes-core/whimsicalNames";
@@ -26,6 +27,7 @@ function game(
         organizerName: name(organizer),
         seatNames:     [name(organizer), ...others.map(name)],
         isFull:        false,
+        drawOptions:   defaultDrawOptions,
         ...options
     };
 }
@@ -209,6 +211,18 @@ describe("LobbyScreen", () => {
         });
 
 
+        it("marks a classic game in the lobby list", () => {
+            setup(lobby([
+                game("Dad", [], { drawOptions: classicDrawOptions }),
+                game("Mom", [], { drawOptions: { replenish: true, drawFromDiscard: false } }),
+                game("Cy")
+            ]));
+            const dads = screen.getByRole("listitem", { name: "Dad's game" });
+            expect(within(dads).getByText("Classic")).toBeInTheDocument();
+            expect(screen.getAllByText("Classic")).toHaveLength(1);
+        });
+
+
         it("labels the three lengths Quick, Short and Full", () => {
             setup(lobby([
                 game("A", [], { length: "Quick" }),
@@ -242,10 +256,88 @@ describe("LobbyScreen", () => {
 
     describe("Start a new game", () => {
 
+        function replenish(): HTMLElement {
+            return screen.getByRole("checkbox", { name: "Discard pile replenishes draw pile" });
+        }
+
+
+        function fromDiscard(): HTMLElement {
+            return screen.getByRole("checkbox", { name: "Allow draw from discard pile" });
+        }
+
+
         it("creates a game", async () => {
             const { procs, user } = setup();
             await user.click(screen.getByRole("button", { name: "Start a new game" }));
             expect(procs.createGame).toHaveBeenCalledTimes(1);
+        });
+
+
+        it("starts a new game with both draw options on by default", async () => {
+            const { procs, user } = setup();
+            expect(screen.getByRole("group", { name: "Draw rules" })).toBeInTheDocument();
+            expect(replenish()).toBeChecked();
+            expect(fromDiscard()).toBeChecked();
+            expect(fromDiscard()).toHaveAccessibleDescription(
+                "Start your turn by taking the top discard instead, if you like."
+            );
+            await user.click(screen.getByRole("button", { name: "Start a new game" }));
+            expect(procs.createGame).toHaveBeenCalledExactlyOnceWith({
+                drawOptions: { replenish: true, drawFromDiscard: true }
+            });
+        });
+
+
+        it("keeps replenishing on and disabled while drawing from the discard pile is on", () => {
+            setup();
+            expect(replenish()).toBeChecked();
+            expect(replenish()).toBeDisabled();
+            expect(replenish())
+            .toHaveAccessibleDescription("Needed to draw from the discard pile.");
+            expect(fromDiscard()).toBeEnabled();
+        });
+
+
+        it("lets replenishing be turned off once drawing from the discard pile is off", () => {
+            setup();
+            fireEvent.click(fromDiscard());
+            expect(fromDiscard()).not.toBeChecked();
+            expect(replenish()).toBeEnabled();
+            expect(replenish()).toBeChecked();
+            expect(replenish()).toHaveAccessibleDescription(
+                "When the draw pile runs out, the discards are shuffled into a new one " +
+                "(at most twice a race)."
+            );
+
+            fireEvent.click(replenish());
+            expect(replenish()).not.toBeChecked();
+            expect(replenish()).toBeEnabled();
+            expect(fromDiscard()).not.toBeChecked();
+        });
+
+
+        it("starts a classic game with both options off", async () => {
+            const { procs, user } = setup();
+            await user.click(fromDiscard());
+            await user.click(replenish());
+            await user.click(screen.getByRole("button", { name: "Start a new game" }));
+            expect(procs.createGame).toHaveBeenCalledExactlyOnceWith({
+                drawOptions: classicDrawOptions
+            });
+        });
+
+
+        it("turns replenishing back on with drawing from the discard pile", async () => {
+            const { procs, user } = setup();
+            await user.click(fromDiscard());
+            await user.click(replenish());
+            await user.click(fromDiscard());
+            expect(replenish()).toBeChecked();
+            expect(replenish()).toBeDisabled();
+            await user.click(screen.getByRole("button", { name: "Start a new game" }));
+            expect(procs.createGame).toHaveBeenCalledExactlyOnceWith({
+                drawOptions: defaultDrawOptions
+            });
         });
 
     });

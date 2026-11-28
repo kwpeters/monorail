@@ -1,3 +1,4 @@
+import { classicDrawOptions, type DrawOptions } from "@repo/mille-bornes-core/drawOptions";
 import { GameId, PlayerId } from "@repo/mille-bornes-core/ids";
 import { applyPendingCommand, createPending } from "@repo/mille-bornes-core/pendingGame";
 import { pendingViewFor, type PendingView } from "@repo/mille-bornes-core/pendingView";
@@ -19,8 +20,10 @@ export interface FixtureSeat {
 /** Options for `pendingViewForSeats()`. */
 export interface PendingOptions {
     /** Index of the viewer in the seat list (default 0, the organizer). */
-    readonly viewer?: number;
-    readonly length?: GameLength;
+    readonly viewer?:      number;
+    readonly length?:      GameLength;
+    /** The draw rules (default classic, as the existing tests expect). */
+    readonly drawOptions?: DrawOptions;
 }
 
 
@@ -29,7 +32,7 @@ export interface PendingOptions {
  * one player's view.  Names are not validated, on purpose: the client must
  * cope with whatever arrives.
  * @param seats - The seats in order; the first is always a human organizer
- * @param options - The viewer and the game length
+ * @param options - The viewer, the game length and the draw options
  * @returns The view, and the id of every seat in order
  */
 export function pendingViewForSeats(
@@ -45,7 +48,11 @@ export function pendingViewForSeats(
         name: `Player ${i + 1}` as PlayerName,
         kind: seats[i]!.kind ?? "Human"
     });
-    let pending = createPending(GameId.create(), seatOf(0));
+    let pending = createPending(
+        GameId.create(),
+        seatOf(0),
+        options.drawOptions ?? classicDrawOptions
+    );
     for (let i = 1; i < seats.length; i++) {
         const seat = seatOf(i);
         pending = applyPendingCommand(

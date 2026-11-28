@@ -1,4 +1,5 @@
 import { shuffleDeck } from "@repo/mille-bornes-core/deck";
+import { classicDrawOptions } from "@repo/mille-bornes-core/drawOptions";
 import { type DrivingZone } from "@repo/mille-bornes-core/drivingZone";
 import { createGame } from "@repo/mille-bornes-core/engine";
 import { type Game, type GameConfig, type Seat } from "@repo/mille-bornes-core/game";
@@ -84,6 +85,7 @@ export function gameForSeats(seatCount: SeatCount, options: ViewOptions = {}): G
         teams:  teamSizes[seatCount].map(
             (size) => Array.from({ length: size }, () => seatNamed(names[next++]!))
         ),
+        drawOptions: classicDrawOptions,
     };
     const deck = shuffleDeck(variant.deck, seededRandom(options.seed ?? 1));
     return createGame(config, deck).throwIfFailed().game;

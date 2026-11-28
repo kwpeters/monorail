@@ -1,3 +1,4 @@
+import { classicDrawOptions } from "@repo/mille-bornes-core/drawOptions";
 import type { Game, GameConfig, Seat } from "@repo/mille-bornes-core/game";
 import { playGame, seededRandom } from "@repo/mille-bornes-core/simulation";
 import { viewFor } from "@repo/mille-bornes-core/view";
@@ -58,8 +59,10 @@ export function finishedGame(seatCount: SeatCount, options: FinishedGameOptions)
     const asSeat = (s: Seat): Seat => ({ ...s, kind: robots.includes(s.name) ? "Robot" : "Human" });
     const config: GameConfig = {
         ...base.config,
-        length: options.length,
-        teams:  base.config.teams.map((t) => t.map(asSeat)),
+        length:      options.length,
+        teams:       base.config.teams.map((t) => t.map(asSeat)),
+        // Pinned, so the seeded score sheets keep their games.
+        drawOptions: classicDrawOptions,
     };
     const raceOvers: Game[] = [];
     const played = playGame(config, seededRandom(options.seed), undefined, {

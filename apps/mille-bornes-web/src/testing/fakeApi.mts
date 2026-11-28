@@ -1,4 +1,5 @@
 import { FailedResult } from "@repo/depot/result";
+import type { DrawOptions } from "@repo/mille-bornes-core/drawOptions";
 import type { PlayerCommand } from "@repo/mille-bornes-core/commands";
 import { discriminatedResultSchema } from "@repo/depot/schemaUtility";
 import { vi, type Mock } from "vitest";
@@ -35,7 +36,7 @@ export interface FakeProcedures {
     rename:     Mock<(input: { name: string }) => Promise<unknown>>;
     me:         Mock<() => Promise<unknown>>;
     join:       Mock<(input: { gameId: string }) => Promise<unknown>>;
-    createGame: Mock<() => Promise<unknown>>;
+    createGame: Mock<(input?: { drawOptions: DrawOptions }) => Promise<unknown>>;
     leave:      Mock<() => Promise<unknown>>;
     cancel:     Mock<() => Promise<unknown>>;
     addRobot:   Mock<() => Promise<unknown>>;

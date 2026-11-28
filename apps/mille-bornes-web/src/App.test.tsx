@@ -1,4 +1,5 @@
 import { NoneOption, SomeOption } from "@repo/depot/option";
+import { classicDrawOptions } from "@repo/mille-bornes-core/drawOptions";
 import { GameId } from "@repo/mille-bornes-core/ids";
 import { PlayerName } from "@repo/mille-bornes-core/playerName";
 import type { Screen } from "@repo/mille-bornes-game-server/screens";
@@ -34,7 +35,8 @@ function lobby(notice: string | null = null): Screen {
             length:        "Quick",
             organizerName: dad,
             seatNames:     [dad],
-            isFull:        false
+            isFull:        false,
+            drawOptions:   classicDrawOptions
         }]
     };
 }

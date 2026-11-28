@@ -1,3 +1,4 @@
+import { classicDrawOptions, defaultDrawOptions } from "@repo/mille-bornes-core/drawOptions";
 import type { PendingView } from "@repo/mille-bornes-core/pendingView";
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -120,6 +121,25 @@ describe("WaitingScreen", () => {
             setup();
             expect(screen.queryByText(/waiting for/iu)).not.toBeInTheDocument();
             expect(screen.queryByRole("button", { name: "Leave game" })).not.toBeInTheDocument();
+        });
+
+    });
+
+
+    describe("the draw rules", () => {
+
+        it("shows the draw rules to the organizer and to joiners", () => {
+            const { unmount } = setup(four, { drawOptions: defaultDrawOptions });
+            expect(screen.getByText(
+                "The discards refill the draw pile, and you may draw the top discard."
+            )).toBeInTheDocument();
+            unmount();
+
+            const joiner = setup(four, { viewer: 1, drawOptions: classicDrawOptions });
+            expect(screen.getByText(
+                "Classic rules: no reshuffle, and no drawing from the discard pile."
+            )).toBeInTheDocument();
+            expect(joiner.view.drawOptions).toEqual(classicDrawOptions);
         });
 
     });
