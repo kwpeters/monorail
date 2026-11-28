@@ -44,6 +44,21 @@ export function deckFor(
 
 
 /**
+ * Test support: a small, stable 32-bit hash (FNV-1a) of a string, to pin a
+ * long run as one short value.
+ * @param s - The string to hash
+ * @returns The hash, as 8 lowercase hex digits
+ */
+export function fnv1a32(s: string): string {
+    let hash = 0x811C9DC5;
+    for (let i = 0; i < s.length; i++) {
+        hash = Math.imul(hash ^ s.charCodeAt(i), 0x01000193) >>> 0;
+    }
+    return hash.toString(16).padStart(8, "0");
+}
+
+
+/**
  * Test support: freezes a value and everything reachable from it, so any
  * attempt to mutate it throws a TypeError (modules are strict).
  * @param value - The value to freeze; primitives are returned as they are
