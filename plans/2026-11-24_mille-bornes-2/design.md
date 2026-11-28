@@ -307,7 +307,9 @@ Both off is **classic mode**: the rules described everywhere else in this docume
   An event (`DrawPileReplenished`, with the count) lets the table announce and animate it.
 - **Cap.**
   The game state records the number of reshuffles in the race (at most `maxReshuffles = 2`).
-  When a draw is due, the draw pile is empty and no reshuffle is left, the race ends at once as `Exhausted`:
+  When a turn would start, or a Coup Fourre's replacement draw is due,
+  with the draw pile empty and no reshuffle left,
+  the race ends at once as `Exhausted`, with the same events as any other exhausted ending:
   the farthest team wins, scores are as for any exhausted race, and the hands keep their cards.
   The race summary says why ("The deck ran out for the third time.").
 - **Early end.**

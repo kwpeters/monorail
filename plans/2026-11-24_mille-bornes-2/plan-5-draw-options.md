@@ -57,7 +57,8 @@ The owner's decisions are in the spec; the author's calls are listed there and c
    Pinned by Task 4, Task 5, Task 7 (simulation) and Task 9 (Table and restore).
 3. **The reshuffle.**
    It is lazy (only on `Draw` from an empty pile, never on `DrawFromDiscard`), leaves the top discard in place, and counts toward the cap.
-   The cap ends the race at the next draw point after the second reshuffle; the engine refuses any cards that are not exactly the discards below the top.
+   The cap ends the race when a turn would start, or a Coup Fourre's replacement draw is due, with the draw pile empty and both reshuffles used.
+   The engine refuses any cards that are not exactly the discards below the top.
    Pinned by Task 5.
 4. **Hidden information.**
    `DiscardTaken` is public (its card was face up), and `CardDrawn` stays hidden from everyone but the drawer, including the draw right after a reshuffle.
@@ -101,10 +102,10 @@ The owner's decisions are in the spec; the author's calls are listed there and c
 - [ ] **Step 1: Write the test on the unchanged code.**
   `describe("classic replay")`, test `"replays seeded classic games exactly as before"`.
   For each layout (`oneOnOne`, `threeSolo`, `twoByTwo`, `threeByTwo`), each policy (`Bot`, `Random`) and seeds 1 to 5, play `playGame(config, seededRandom(seed), undefined, { policy, onStep, onApplied })` with length `Short`.
-  Build one string per run from every state and every applied command and its events,
-  each serialized with `JSON.stringify(value, dropNew)`,
+  Fold every state and every applied command and its events into one running hash per run
+  (`fnv1a32(previousHash + JSON.stringify(value, dropNew))`, so no long string is kept),
   where `dropNew` is a replacer that drops the keys `outOfPlay`, `reshuffles`, `drawOptions` and `cause`.
-  Expect `fnv1a32` of it, and the step count, to equal a table keyed by the run's label.
+  Expect the final hash, and the step count, to equal a table keyed by the run's label.
 - [ ] **Step 2: Record.**
   Run it with an empty table; it fails and prints the actual table; paste that table into the test, and run it again to see it pass.
 - [ ] **Step 3: Commit** (`test(core): pin seeded classic replays`).
@@ -254,10 +255,16 @@ The owner's decisions are in the spec; the author's calls are listed there and c
   // RaceOutcome "Exhausted" gains `readonly cause: ExhaustedCause` (schema default "NoPlays")
   // Rejection gains { reason: "WrongDrawPile" }: "Those cards are not the discard pile."
   ```
+  The cap, with `replenish` on:
+  an empty draw pile with `reshuffles === maxReshuffles` ends the race at once
+  with an `Exhausted` outcome whose cause is `DeckRanOut`.
+  It is checked in `nextTurn()`, right after the `isDeadPosition()` check
+  (which wins when both hold, with cause `NoPlays`),
+  and before a Coup Fourre's replacement draw.
+  So the events are those of any other exhausted ending (the last play, then `RaceEnded`, with no `TurnStarted`),
+  and the hands keep their cards.
+
   The draw from the draw pile, whether automatic or by `Draw`, with `replenish` on:
-  - At a draw point (a turn start, or a Coup Fourre's replacement draw), an empty draw pile with `reshuffles === maxReshuffles` ends the race at once:
-    `finishRace` with an `Exhausted` outcome whose cause is `DeckRanOut`.
-    This comes before any draw step, so the hands keep their cards.
   - With cards in the draw pile, take the top.
   - With an empty draw pile and at least 2 cards on the discard pile, enter `Replenishing { player, replacement }`.
   - Otherwise draw nothing and go on.
@@ -279,9 +286,12 @@ The owner's decisions are in the spec; the author's calls are listed there and c
   - `"does not reshuffle when the player takes the top discard from an empty draw pile"`: `reshuffles` stays 0.
   - `"draws nothing when only the top discard is left"`: the phase is `Turn`, the hand has 6 cards, and `reshuffles` is 0.
   - `"reshuffles before the automatic draw when only the replenish option is on"`.
-  - `"ends the race at the draw point after the second reshuffle"`:
-    with `reshuffles: 2`, an empty draw pile and discards present, the next turn start emits `TurnStarted` and `RaceEnded`;
+  - `"ends the race when a turn would start with the draw pile empty and both reshuffles used"`:
+    with `reshuffles: 2`, an empty draw pile and discards present, a Discard emits `CardDiscarded` and `RaceEnded` (no `TurnStarted`);
     the outcome is `Exhausted` with cause `DeckRanOut` and the farthest team as winner, and every hand keeps its cards.
+  - `"ends the race instead of a Coup Fourre's replacement draw when the draw pile is empty and both reshuffles are used"`:
+    the events are `CoupFourrePlayed` and `RaceEnded`.
+  - `"prefers NoPlays when the race is also dead"`.
   - `"resumes the extra turn after a replacement draw that needed a reshuffle"`:
     `Replenishing` with `replacement: true`, then `ReplenishDrawPile`, gives `DrawPileReplenished`, `CardDrawn`, `TurnStarted`, and `Drawing` for the same player.
   - Old JSON whose `Exhausted` outcome has no `cause` decodes with `NoPlays`.
@@ -416,7 +426,8 @@ The owner's decisions are in the spec; the author's calls are listed there and c
 
 **Files:**
 - Create: `apps/mille-bornes-web/src/text/drawRules.mts`, `drawRules.test.mts`
-- Modify: `src/screens/LobbyScreen.tsx`, `WaitingScreen.tsx`, their tests, `src/testing/pendingFixtures.mts`, `src/styles.css`
+- Modify: `src/screens/LobbyScreen.tsx`, `WaitingScreen.tsx`, their tests, `src/testing/pendingFixtures.mts`, `src/testing/fakeApi.mts` (the `createGame` input), `src/styles.css`
+- Modify: `src/testing/finishedGames.mts`: its config pins `classicDrawOptions`, so the seeded score sheets keep their games
 
 **Interfaces:**
 - Produces:
@@ -462,7 +473,7 @@ The owner's decisions are in the spec; the author's calls are listed there and c
       drawStep:      boolean;              // dims an empty discard pile in the viewer's draw step
   }
   ```
-  - In the viewer's draw step, the draw pile is a highlighted `<button>` named "Draw a card",
+  - In the viewer's draw step, the draw pile is a highlighted `<button>` (still class `pile draw`) named "Draw a card, 37 left" (the count kept),
     and the discard pile is a `<button>` named "Take <card label> from the discard pile";
     an empty discard pile is dimmed and is not a button.
     Both keep their `data-anim-anchor`.
@@ -524,19 +535,27 @@ The owner's decisions are in the spec; the author's calls are listed there and c
 
 **Files:**
 - Create: `apps/mille-bornes-web/e2e/drawStep.spec.ts`
-- Modify: `e2e/support/game.ts`, `e2e/wholeGame.spec.ts`
+- Modify: `e2e/support/game.ts`, `e2e/wholeGame.spec.ts`, `e2e/reconnect.spec.ts`
 
 **Interfaces:**
 - Produces:
   - `createGame(page: Page, options?: { classic?: boolean }): Promise<void>`, which unchecks both options when `classic` is set.
   - `playToGameOver` handles the draw step:
-    when the top bar starts with "Your turn: draw" or "Coup Fourre! Draw", it taps "Draw a card",
+    when the top bar starts with "Your turn: draw" or "Coup Fourre! Draw", it taps the button named `/^Draw a card/`,
     then waits for the top bar to change, just as `takeTurn` does.
+    This branch comes **before** the `isMyTurn` branch:
+    "Your turn: draw a card" also starts with "Your turn", and the on-turn marker shows in `Drawing` too,
+    so `takeTurn` would otherwise force-tap a dimmed card until the timeout.
+  - `untilMyTurn` also draws: when the top bar says "Your turn: draw a card", it taps the draw pile,
+    and it returns once the top bar says "Your turn: play or discard a card",
+    so the layout, menu, stability and dialogs specs keep working with the default options.
+  - `reconnect.spec.ts` creates its game with `{ classic: true }`:
+    it expects a 7-card hand and equal draw-pile labels on two phones, which hold only with the automatic draw.
 
 - [ ] **Step 1: Write failing specs.**
   - `drawStep.spec.ts`, `"asks for a draw at the start of a turn and draws on a tap"`:
     one phone and a robot, default options;
-    on the phone's turn the top bar says "Your turn: draw a card", every hand card is dimmed, and "Draw a card" is visible;
+    on the phone's turn the top bar says "Your turn: draw a card", every hand card is dimmed, and the `/^Draw a card/` button is visible;
     after the tap the hand has 7 cards and the top bar says "Your turn: play or discard a card".
   - `wholeGame.spec.ts` keeps its default-options game and adds `"plays a classic game to the end"` with `{ classic: true }`, asserting the top bar never says "draw a card".
 - [ ] **Step 2: Run `npm run e2e -w @repo/mille-bornes-web`, expect FAIL. Step 3: Implement. Step 4: Run, expect PASS; commit** (`test(web): end-to-end draw step and classic game`).

@@ -113,11 +113,12 @@ These came from the rulebook and replace what `design.md` and the first plan dra
     every discard except the top one is shuffled into a new draw pile;
     the top discard stays face up.
     There is nothing to reshuffle when the discard pile holds only its top card;
-    then the draw gives nothing.
+    then the draw gives nothing (the author's default, awaiting the owner).
   - **At most 2 reshuffles per race.**
     When a draw is due, the draw pile is empty and both reshuffles are used, the race ends at once,
     as if the cards had run out: the team with the most miles wins (or it is a tie).
     Without the cap, players could draw and discard forever.
+    It applies even when the player could take the top discard instead (the author's default, awaiting the owner).
   - **Early end with `replenish` on.**
     The race also ends at once when no card in the hands, the draw pile or the discard pile
     could ever be played by any team in the current position
@@ -198,4 +199,5 @@ She plays the 50 and reaches exactly 700, then chooses: stop and win the race wi
 
 ## Open decisions
 
-None.
+The draw options leave a few questions for the owner;
+they are listed under "Open questions for the owner" in `plan-5-draw-options.md`.
