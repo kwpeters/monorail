@@ -175,15 +175,26 @@ function playedEvent(by: PlayerId, team: TeamIndex, cmd: CardPlay): GameEvent {
 }
 
 
+// Sends cleared cards (hazards and remedies) out of play when the draw pile
+// replenishes, else to the discard pile.  A Discard never comes through here.
+function clearCards(g: Game, cards: ReadonlyArray<Card>): Game {
+    return g.config.drawOptions.replenish ?
+        { ...g, outOfPlay: [...g.outOfPlay, ...cards] } :
+        { ...g, discardPile: [...g.discardPile, ...cards] };
+}
+
+
 // `change` is none for a Discard, which sends the card to the discard pile.
 function playCard(g: Game, index: number, cmd: CardPlay, change: Option<ZoneChange>): Applied {
     const { seat, team } = g.players[index]!;
-    const game: Game = {
+    const played: Game = {
         ...g,
-        players:     withoutCard(g, index, cmd.card),
-        teams:       g.teams.map((t, i) => change.isSome && i === team ? { ...t, zone: change.value.zone } : t),
-        discardPile: [...g.discardPile, ...(change.isSome ? change.value.discarded : [cmd.card])],
+        players: withoutCard(g, index, cmd.card),
+        teams:   g.teams.map((t, i) => change.isSome && i === team ? { ...t, zone: change.value.zone } : t),
     };
+    const game: Game = change.isSome ?
+        clearCards(played, change.value.discarded) :
+        { ...played, discardPile: [...g.discardPile, cmd.card] };
     const events = [playedEvent(seat.id, team, cmd)];
 
     if (cmd.type === "PlaySafety") {
@@ -208,7 +219,7 @@ function completeTrip(g: Game, team: TeamIndex, events: ReadonlyArray<GameEvent>
     return finishRace(g, {
         kind:            "TripCompleted",
         team,
-        delayedAction:   g.drawPile.length === 0,
+        delayedAction:   !g.config.drawOptions.replenish && g.drawPile.length === 0,
         extensionCaller: extensionCaller(g.extension).toNullable(null),
     }, events);
 }
@@ -278,7 +289,7 @@ function playAttack(g: Game, index: number, cmd: AttackCommand): Applied {
 
 
 // `change` is `playCoupFourre()`'s change to the zone, which never held the
-// hazard in flight; both the hazard and `change.discarded` are discarded.
+// hazard in flight; both the hazard and `change.discarded` are cleared.
 function coupFourre(
     g: Game,
     index: number,
@@ -292,11 +303,10 @@ function coupFourre(
     const { seat, team } = g.players[index]!;
     const hazard = g.phase.hazard;
     const game: Game = {
-        ...g,
-        players:     withoutCard(g, index, card),
-        teams:       g.teams.map((t, i) => i === team ? { ...t, zone: change.zone } : t),
-        discardPile: [...g.discardPile, hazard, ...change.discarded],
-        phase:       { kind: "Turn", player: seat.id },
+        ...clearCards(g, [hazard, ...change.discarded]),
+        players: withoutCard(g, index, card),
+        teams:   g.teams.map((t, i) => i === team ? { ...t, zone: change.zone } : t),
+        phase:   { kind: "Turn", player: seat.id },
     };
     const played: GameEvent = { type: "CoupFourrePlayed", player: seat.id, card, team, hazard };
     // The replacement draw; the extra turn (with its own draw) follows, like
@@ -351,7 +361,7 @@ export function applyPlayerCommand(
 // attacker.  Called when the window's timer fires, or at once by playAttack()
 // when no window is needed.  The timer must always move the game on, so a
 // hazard that cannot land (only in a hostile snapshot: nothing changes a zone
-// while the window is open) goes to the discard pile instead.
+// while the window is open) is cleared instead.
 function closeHazardWindow(g: Game): Result<Applied, Rejection> {
     const phase = g.phase;
     if (phase.kind !== "HazardIncoming") {
@@ -360,8 +370,7 @@ function closeHazardWindow(g: Game): Result<Applied, Rejection> {
     const attacker = g.players.findIndex((p) => p.seat.id === phase.attacker);
     const landing = landHazard(g.teams[phase.target]!.zone, phase.hazard);
     if (landing.failed) {
-        const discarded: Game = { ...g, discardPile: [...g.discardPile, phase.hazard] };
-        return new SucceededResult(nextTurn(discarded, attacker + 1, []));
+        return new SucceededResult(nextTurn(clearCards(g, [phase.hazard]), attacker + 1, []));
     }
     const game: Game = {
         ...g,
@@ -491,6 +500,8 @@ export function dealRace(
         teams:       teams.map((t) => ({ zone: newZone(), points: t.points })),
         drawPile:    deck.slice(dealtCount),
         discardPile: [],
+        outOfPlay:   [],
+        reshuffles:  0,
         raceNumber,
         extension:   initialExtension(variant.value),
         phase:       { kind: "Turn", player: players[first]!.seat.id },

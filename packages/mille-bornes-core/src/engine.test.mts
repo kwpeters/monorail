@@ -13,7 +13,7 @@ import { describeRejection, type Rejection } from "./rejection.mjs";
 import { contextFromGame } from "./rules.mjs";
 import {
     buildGame, deckFor, deepFreeze, oneOnOne, seatFor, threeByTwo, threeSolo, twoByTwo, unlandableHazard,
-    type GameParts
+    withDrawOptions, type GameParts
 } from "./testHelpers.mjs";
 
 
@@ -108,6 +108,13 @@ function gameWhereAnnHolds(hand: ReadonlyArray<Card>, parts: Partial<GameParts> 
         ...parts,
     });
 }
+
+
+/** A config whose draw pile replenishes, so cleared cards go out of play. */
+const replenishing = {
+    four: withDrawOptions(twoByTwo(), { replenish: true, drawFromDiscard: false }),
+    two:  withDrawOptions(oneOnOne(), { replenish: true, drawFromDiscard: false }),
+};
 
 
 const annHand = [
@@ -707,6 +714,138 @@ describe("engine", () => {
                 expect(resultOf(game).outcome).toEqual({ kind: "Exhausted", winner: team0, extensionCaller: team1 });
             });
 
+        });
+
+
+        describe("when the draw pile replenishes", () => {
+
+            /** Ann plays `cmd` in a replenishing game; cleared cards must reach only `outOfPlay`. */
+            function annPlays(
+                hand: ReadonlyArray<Card>,
+                zone: DrivingZone,
+                cmd: PlayerCommand,
+                cleared: ReadonlyArray<Card>
+            ): void {
+                const g = gameWhereAnnHolds(hand, {
+                    config:   replenishing.four,
+                    zones:    [zone, newZone()],
+                    unplaced: "OutOfPlay",
+                });
+                const { game } = play(g, ann, cmd);
+                expect(game.discardPile).withContext(cmd.type).toEqual(g.discardPile);
+                expect(game.outOfPlay).withContext(cmd.type).toEqual([...g.outOfPlay, ...cleared]);
+            }
+
+
+            const accidentZone: DrivingZone = { ...newZone(), status: { kind: "Hazard", hazard: Card.accident } };
+
+
+            it("sends a Roll out of play", () => {
+                annPlays([Card.roll], newZone(), { type: "Remedy", card: Card.roll }, [Card.roll]);
+            });
+
+
+            it("sends a remedy and the hazard it cures out of play", () => {
+                annPlays(
+                    [Card.repairs], accidentZone, { type: "Remedy", card: Card.repairs },
+                    [Card.repairs, Card.accident]
+                );
+            });
+
+
+            it("sends End of Speed Limit and the Speed Limit out of play", () => {
+                annPlays(
+                    [Card.endOfSpeedLimit], { ...rollingAt(), speedLimit: true },
+                    { type: "Remedy", card: Card.endOfSpeedLimit }, [Card.endOfSpeedLimit, Card.speedLimit]
+                );
+            });
+
+
+            it("sends the hazard a safety cancels out of play, keeping the safety", () => {
+                annPlays([Card.drivingAce], accidentZone, { type: "PlaySafety", card: Card.drivingAce }, [Card.accident]);
+            });
+
+
+            it("sends a Speed Limit that Right of Way clears out of play", () => {
+                annPlays(
+                    [Card.rightOfWay], { ...rollingAt(), speedLimit: true },
+                    { type: "PlaySafety", card: Card.rightOfWay }, [Card.speedLimit]
+                );
+            });
+
+
+            it("sends nothing out of play for a Drive or a safety that clears nothing", () => {
+                annPlays([Card.dist25], rollingAt(), { type: "Drive", card: Card.dist25 }, []);
+                annPlays([Card.drivingAce], rollingAt(), { type: "PlaySafety", card: Card.drivingAce }, []);
+            });
+
+
+            it("sends the hazard a Coup Fourré counters out of play", () => {
+                const g = annAttacks(Card.flatTire, {
+                    config:   replenishing.four,
+                    unplaced: "OutOfPlay",
+                });
+                const { game } = play(g, bob, { type: "CoupFourre", card: Card.punctureProof });
+                expect(game.discardPile).toEqual(g.discardPile);
+                expect(game.outOfPlay).toEqual([...g.outOfPlay, Card.flatTire]);
+            });
+
+
+            it("sends a Coup Fourré's cleared Stop and Speed Limit out of play too", () => {
+                const g = annAttacks(Card.stop, {
+                    config:   replenishing.four,
+                    zones:    [rollingAt(), { ...rollingAt(), speedLimit: true }],
+                    unplaced: "OutOfPlay",
+                });
+                const { game } = play(g, bob, { type: "CoupFourre", card: Card.rightOfWay });
+                expect(game.discardPile).toEqual(g.discardPile);
+                expect(game.outOfPlay).toEqual([...g.outOfPlay, Card.stop, Card.speedLimit]);
+            });
+
+
+            it("sends a Discard to the discard pile, even of a hazard", () => {
+                const g = gameWhereAnnHolds(annHand, { config: replenishing.four, unplaced: "OutOfPlay" });
+                for (const card of [Card.accident, Card.dist25]) {
+                    const { game } = play(g, ann, { type: "Discard", card });
+                    expect(game.discardPile).withContext(card).toEqual([...g.discardPile, card]);
+                    expect(game.outOfPlay).withContext(card).toEqual(g.outOfPlay);
+                }
+            });
+
+
+            it("sends a hazard that cannot land out of play", () => {
+                for (const why of ["TargetNotMoving", "TargetProtected", "TargetAlreadySpeedLimited"] as const) {
+                    const stuck = { ...unlandableHazard(why), config: replenishing.two };
+                    const hazard = why === "TargetAlreadySpeedLimited" ? Card.speedLimit : Card.stop;
+                    const { game } = close(stuck);
+                    expect(game.discardPile).withContext(why).toEqual(stuck.discardPile);
+                    expect(game.outOfPlay).withContext(why).toEqual([hazard]);
+                }
+            });
+
+
+            it("does not give Delayed Action when the last card was drawn", () => {
+                const g = annWinsRace({ config: replenishing.two, drawPile: [] });
+                const outcome = resultOf(g).outcome;
+                expect(outcome.kind === "TripCompleted" && outcome.delayedAction).toBeFalse();
+            });
+
+
+            it("starts every race with nothing out of play and no reshuffles", () => {
+                const g = annWinsRace({ config: replenishing.two });
+                const cleared = { ...g, outOfPlay: [Card.roll], reshuffles: 1 };
+                // Not a legal snapshot, but the next deal must reset it all the same.
+                const next = applySystemCommand(cleared, startRace(createDeck("Reduced"))).throwIfFailed().game;
+                expect(next.outOfPlay).toEqual([]);
+                expect(next.reshuffles).toBe(0);
+            });
+
+        });
+
+
+        it("gives Delayed Action in classic mode when the last card was drawn", () => {
+            const outcome = resultOf(annWinsRace({ drawPile: [] })).outcome;
+            expect(outcome.kind === "TripCompleted" && outcome.delayedAction).toBeTrue();
         });
 
 

@@ -1,5 +1,5 @@
 import { FailedResult, SucceededResult, type Result } from "@repo/depot/result";
-import { Card, cardSchema } from "./card.mjs";
+import { Card, cardSchema, hazardCardSchema, remedyCardSchema } from "./card.mjs";
 import { cardCounts, type DeckKind, type ShuffledDeck } from "./deck.mjs";
 import { classicDrawOptions, type DrawOptions } from "./drawOptions.mjs";
 import { newZone, zoneMiles, type DrivingZone } from "./drivingZone.mjs";
@@ -154,30 +154,43 @@ export function threeByTwo(): GameConfig {
 
 /** The parts of a game a test may specify; see `buildGame()`. */
 export interface GameParts {
-    readonly config:      GameConfig;
+    readonly config:       GameConfig;
     /**
      * Hands in turn order (default: empty, except that a player on turn holds
      * one Roll, since the engine never gives a turn to an empty hand).
      */
-    readonly hands?:      ReadonlyArray<ReadonlyArray<Card>>;
+    readonly hands?:       ReadonlyArray<ReadonlyArray<Card>>;
     /** Zones by team (default: `newZone()`). */
-    readonly zones?:      ReadonlyArray<DrivingZone>;
+    readonly zones?:       ReadonlyArray<DrivingZone>;
     /** Default: empty. */
-    readonly drawPile?:   ReadonlyArray<Card>;
+    readonly drawPile?:    ReadonlyArray<Card>;
+    /** Default: empty (see `unplaced`). */
+    readonly discardPile?: ReadonlyArray<Card>;
+    /** Default: empty (see `unplaced`). */
+    readonly outOfPlay?:   ReadonlyArray<Card>;
+    /** Default: 0. */
+    readonly reshuffles?:  number;
+    /**
+     * Where the cards no part places go (default `"DiscardPile"`).
+     * `"OutOfPlay"` sends unplaced hazards and remedies out of play and every
+     * other unplaced card to the discard pile.
+     */
+    readonly unplaced?:    "DiscardPile" | "OutOfPlay";
     /** Default: the first player's turn. */
-    readonly phase?:      Phase;
+    readonly phase?:       Phase;
     /** Default: 1. */
-    readonly raceNumber?: number;
+    readonly raceNumber?:  number;
     /** Default: the variant's initial state. */
-    readonly extension?:  ExtensionState;
+    readonly extension?:   ExtensionState;
     /** Points by team (default: 0). */
-    readonly points?:     ReadonlyArray<number>;
+    readonly points?:      ReadonlyArray<number>;
 }
 
 
 /**
  * Test support: builds a valid game from the parts given.  Every card of the
- * variant's deck that the parts do not place goes to the discard pile.
+ * variant's deck that the parts do not place goes to the discard pile (or, with
+ * `unplaced: "OutOfPlay"`, hazards and remedies go out of play).
  * @param parts - The parts to use; anything omitted gets its default
  * @returns The game
  * @throws If the parts need more of a card than the deck has, or the game
@@ -207,14 +220,24 @@ export function buildGame(parts: GameParts): Game {
             points: (parts.points?.[t] ?? 0) as Points,
         })),
         drawPile:    parts.drawPile ?? [],
-        discardPile: [],
+        discardPile: parts.discardPile ?? [],
+        outOfPlay:   parts.outOfPlay ?? [],
+        reshuffles:  parts.reshuffles ?? 0,
         raceNumber:  parts.raceNumber ?? 1,
         extension:   parts.extension ?? initialExtension(variant.value),
         phase,
     };
     const cards = physicalCards(placed);
     const unplaced = deckFor([cards], [], variant.value.deck).slice(cards.length);
-    const game = { ...placed, discardPile: unplaced };
+    const clearable = (c: Card): boolean => {
+        return hazardCardSchema.safeParse(c).success || remedyCardSchema.safeParse(c).success;
+    };
+    const toOutOfPlay = parts.unplaced === "OutOfPlay" ? unplaced.filter(clearable) : [];
+    const game = {
+        ...placed,
+        discardPile: [...placed.discardPile, ...unplaced.filter((c) => !toOutOfPlay.includes(c))],
+        outOfPlay:   [...placed.outOfPlay, ...toOutOfPlay],
+    };
     const valid = checkInvariants(game);
     if (valid.failed) {
         throw new Error(`buildGame: ${valid.error}`);

@@ -1,7 +1,8 @@
 import { NoneOption, Option, SomeOption } from "@repo/depot/option";
 import { FailedResult, SucceededResult, type Result } from "@repo/depot/result";
-import { Card, cardSchema } from "./card.mjs";
+import { Card, cardSchema, hazardCardSchema, remedyCardSchema } from "./card.mjs";
 import { cardCounts } from "./deck.mjs";
+import { maxReshuffles } from "./drawOptions.mjs";
 import { canAttack, hasSafety, zoneMiles } from "./drivingZone.mjs";
 import { seatOrder, validateGameConfig, type Game, type PlayerState, type RaceResult } from "./game.mjs";
 import { describeRejection } from "./rejection.mjs";
@@ -9,7 +10,8 @@ import { EXTENSION_MILES, tripDistance, variantForSeatCount, type RaceVariant } 
 
 
 /**
- * Lists every physical card in a game: hands, draw pile, discard pile, each
+ * Lists every physical card in a game: hands, draw pile, discard pile, the
+ * out-of-play pile, each
  * zone's distance cards, safeties, blocking hazard and speed limit, and a
  * hazard in flight.
  * @param g - The game
@@ -20,6 +22,7 @@ export function physicalCards(g: Game): ReadonlyArray<Card> {
         ...g.players.flatMap((p) => p.hand),
         ...g.drawPile,
         ...g.discardPile,
+        ...g.outOfPlay,
         ...g.teams.flatMap(({ zone }) => [
             ...zone.distance,
             ...zone.safeties.map((s) => s.card),
@@ -253,6 +256,26 @@ const checkCards: Check = (g, v) => {
 };
 
 
+const checkOutOfPlay: Check = (g) => {
+    if (!g.config.drawOptions.replenish) {
+        return g.outOfPlay.length === 0 && g.reshuffles === 0 ?
+            consistent :
+            inconsistent("A game without replenishing has cards out of play or reshuffles.");
+    }
+    const misplaced = g.outOfPlay.find(
+        (c) => !hazardCardSchema.safeParse(c).success && !remedyCardSchema.safeParse(c).success
+    );
+    if (misplaced !== undefined) {
+        return inconsistent(`The "${misplaced}" card is out of play, but only hazards and remedies can be.`);
+    }
+    return Number.isInteger(g.reshuffles) && g.reshuffles >= 0 && g.reshuffles <= maxReshuffles ?
+        consistent :
+        inconsistent(
+            `The reshuffle count must be a whole number from 0 to ${maxReshuffles}, but is ${g.reshuffles}.`
+        );
+};
+
+
 const checkZones: Check = (g) => {
     const trip = tripDistance(g.extension);
     for (const [t, { zone }] of g.teams.entries()) {
@@ -289,7 +312,8 @@ const checkZones: Check = (g) => {
  * Checks that a game is consistent: it matches its config and variant, the
  * phase and Extension state make sense (a hazard in flight can land, and no
  * team is at the trip distance while the race is on), hands are not too big,
- * zones are legal, and the cards are exactly the variant's deck.  Never
+ * zones are legal, the cards are exactly the variant's deck, and only
+ * replenishing games have cards out of play.  Never
  * throws, so it is safe on decoded (untrusted) games.
  * @param g - The game
  * @returns A successful result, or a failed result describing the first
@@ -306,7 +330,7 @@ export function checkInvariants(g: Game): Result<void, string> {
     }
     const checks = [
         checkPlayers, checkTeams, checkRaceNumber, checkExtension,
-        checkPhase, checkHands, checkCards, checkZones,
+        checkPhase, checkHands, checkCards, checkOutOfPlay, checkZones,
     ];
     for (const check of checks) {
         const verdict = check(g, variant.value);

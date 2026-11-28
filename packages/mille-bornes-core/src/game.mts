@@ -180,6 +180,13 @@ export interface Game {
     readonly teams:       ReadonlyArray<TeamState>;
     readonly drawPile:    ReadonlyArray<Card>;
     readonly discardPile: ReadonlyArray<Card>;
+    /**
+     * Hazards and remedies cleared from play.  Only filled when
+     * `config.drawOptions.replenish` is on; empty in a classic game.
+     */
+    readonly outOfPlay:   ReadonlyArray<Card>;
+    /** How many times the discard pile was reshuffled in this race. */
+    readonly reshuffles:  number;
     readonly raceNumber:  number;
     readonly extension:   ExtensionState;
     readonly phase:       Phase;

@@ -1,9 +1,10 @@
 import { Card } from "./card.mjs";
+import { defaultDrawOptions } from "./drawOptions.mjs";
 import { newZone, type DrivingZone } from "./drivingZone.mjs";
 import { type TeamIndex } from "./ids.mjs";
 import { checkInvariants } from "./invariants.mjs";
 import {
-    buildGame, oneOnOne, threeByTwo, threeSolo, twoByTwo, unlandableHazard
+    buildGame, oneOnOne, threeByTwo, threeSolo, twoByTwo, unlandableHazard, withDrawOptions
 } from "./testHelpers.mjs";
 
 
@@ -74,6 +75,27 @@ describe("testHelpers", () => {
             expect(game.discardPile.length).toBe(104);
             // The player on turn must hold a card; nobody else holds any.
             expect(game.players.map((p) => p.hand)).toEqual([[Card.roll], [], [], []]);
+        });
+
+
+        it("places the given pile parts and sends unplaced hazards and remedies out of play on request", () => {
+            const config = withDrawOptions(twoByTwo(), defaultDrawOptions);
+            const game = buildGame({
+                config,
+                discardPile: [Card.dist25],
+                outOfPlay:   [Card.roll],
+                reshuffles:  1,
+                unplaced:    "OutOfPlay",
+            });
+            expect(game.reshuffles).toBe(1);
+            expect(game.outOfPlay[0]).toBe(Card.roll);
+            expect(game.outOfPlay).toContain(Card.accident);
+            expect(game.outOfPlay).not.toContain(Card.dist50);
+            expect(game.outOfPlay).not.toContain(Card.drivingAce);
+            expect(game.discardPile[0]).toBe(Card.dist25);
+            expect(game.discardPile).toContain(Card.dist50);
+            expect(game.discardPile).toContain(Card.drivingAce);
+            expect(game.discardPile).not.toContain(Card.accident);
         });
 
 

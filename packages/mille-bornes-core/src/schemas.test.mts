@@ -290,6 +290,26 @@ describe("schemas", () => {
         });
 
 
+        it("round-trips the out-of-play pile and the reshuffle count", () => {
+            const g = buildGame({
+                config:     { ...oneOnOne(), drawOptions: defaultDrawOptions },
+                unplaced:   "OutOfPlay",
+                reshuffles: 2,
+            });
+            expect(g.outOfPlay.length).toBeGreaterThan(0);
+            expect(roundTrip(g)).toEqual(g);
+        });
+
+
+        it("decodes a snapshot without outOfPlay and reshuffles as empty and 0", () => {
+            const g = fresh(oneOnOne(), "Reduced");
+            const { outOfPlay: _pile, reshuffles: _count, ...old } = wire(g);
+            const decoded = decodeGame(old).throwIfFailed();
+            expect(decoded.outOfPlay).toEqual([]);
+            expect(decoded.reshuffles).toBe(0);
+        });
+
+
         it("refuses drawing from the discard pile without replenishing", () => {
             const g = fresh(oneOnOne(), "Reduced");
             const bad = {

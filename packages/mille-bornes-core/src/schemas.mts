@@ -151,6 +151,8 @@ const gameSchema: z.ZodType<Game> = z.strictObject({
     teams:       capped(z.strictObject({ zone: zoneSchema, points: pointsSchema }), maxTeams),
     drawPile:    capped(cardSchema, maxCards),
     discardPile: capped(cardSchema, maxCards),
+    outOfPlay:   capped(cardSchema, maxCards).default([]),
+    reshuffles:  z.number().default(0),
     raceNumber:  z.number(),
     extension:   z.discriminatedUnion("kind", [
         z.strictObject({ kind: z.literal("NotApplicable") }),

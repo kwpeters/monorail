@@ -1,6 +1,7 @@
 import { Card } from "./card.mjs";
 import { createDeck } from "./deck.mjs";
 import { newZone, type DrivingZone } from "./drivingZone.mjs";
+import { classicDrawOptions, defaultDrawOptions } from "./drawOptions.mjs";
 import { createGame } from "./engine.mjs";
 import { type Game, type GameConfig } from "./game.mjs";
 import { PlayerId, type TeamIndex } from "./ids.mjs";
@@ -8,7 +9,7 @@ import { checkInvariants } from "./invariants.mjs";
 import { Points } from "./points.mjs";
 import { scoreRace, standardScoring, type RaceOutcome } from "./scoring.mjs";
 import {
-    buildGame, oneOnOne, threeByTwo, threeSolo, twoByTwo, unlandableHazard
+    buildGame, oneOnOne, threeByTwo, threeSolo, twoByTwo, unlandableHazard, withDrawOptions
 } from "./testHelpers.mjs";
 import { type ExtensionState } from "./variant.mjs";
 
@@ -79,6 +80,73 @@ describe("invariants", () => {
             const index = game.drawPile.indexOf(Card.drivingAce);
             const drawPile = game.drawPile.filter((_, i) => i !== index);
             expect(failure({ ...game, drawPile })).toContain("Driving Ace");
+        });
+
+
+        describe("the out-of-play pile", () => {
+
+            const replenishing = withDrawOptions(oneOnOne(), defaultDrawOptions);
+            const clearedGame = (): Game => buildGame({ config: replenishing, unplaced: "OutOfPlay" });
+
+
+            it("passes when a replenishing game has hazards and remedies out of play", () => {
+                expect(clearedGame().outOfPlay.length).toBeGreaterThan(0);
+                expect(checkInvariants(clearedGame()).succeeded).toBeTrue();
+            });
+
+
+            it("counts the pile, so a card missing from every pile breaks conservation", () => {
+                const game = clearedGame();
+                const missing = game.outOfPlay[0]!;
+                expect(failure({ ...game, outOfPlay: game.outOfPlay.slice(1) })).toContain(`"${missing}"`);
+            });
+
+
+            it("fails when a classic game has cards out of play", () => {
+                const game = buildGame({ config: withDrawOptions(oneOnOne(), classicDrawOptions) });
+                const moved = game.discardPile.indexOf(Card.roll);
+                const discardPile = game.discardPile.filter((_, i) => i !== moved);
+                expect(failure({ ...game, discardPile, outOfPlay: [Card.roll] })).toContain("out of play");
+            });
+
+
+            it("fails when a classic game has reshuffled", () => {
+                const game = buildGame({ config: withDrawOptions(oneOnOne(), classicDrawOptions) });
+                expect(failure({ ...game, reshuffles: 1 })).toContain("reshuffles");
+            });
+
+
+            it("fails on a distance card out of play", () => {
+                const game = clearedGame();
+                const moved = game.discardPile.indexOf(Card.dist25);
+                const discardPile = game.discardPile.filter((_, i) => i !== moved);
+                expect(failure({ ...game, discardPile, outOfPlay: [...game.outOfPlay, Card.dist25] }))
+                .toContain("only hazards and remedies");
+            });
+
+
+            it("fails on a safety out of play", () => {
+                const game = clearedGame();
+                const moved = game.discardPile.indexOf(Card.drivingAce);
+                const discardPile = game.discardPile.filter((_, i) => i !== moved);
+                expect(failure({ ...game, discardPile, outOfPlay: [...game.outOfPlay, Card.drivingAce] }))
+                .toContain("only hazards and remedies");
+            });
+
+
+            it("fails on a reshuffle count that is too big or not whole", () => {
+                for (const reshuffles of [3, 1.5, -1, Number.NaN]) {
+                    expect(failure({ ...clearedGame(), reshuffles })).withContext(String(reshuffles)).toContain("reshuffle");
+                }
+            });
+
+
+            it("accepts every reshuffle count from 0 to the maximum", () => {
+                for (const reshuffles of [0, 1, 2]) {
+                    expect(checkInvariants({ ...clearedGame(), reshuffles }).succeeded).toBeTrue();
+                }
+            });
+
         });
 
 
