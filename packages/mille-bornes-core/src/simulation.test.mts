@@ -217,6 +217,7 @@ function actors(g: Game): ReadonlyArray<PlayerId> {
     };
     switch (phase.kind) {
         case "Turn":
+        case "Drawing":
             return [phase.player];
         case "HazardIncoming":
             return ids((p) => p.team === phase.target);

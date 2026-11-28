@@ -155,7 +155,12 @@ export interface RaceResult {
 }
 
 
-/** What the game is waiting for. */
+/**
+ * What the game is waiting for.  `Drawing` is a draw step, only when drawing
+ * from the discard pile is allowed: the player draws from either pile before
+ * playing.  `replacement` marks a Coup Fourre's replacement draw, which is
+ * followed by the extra turn's own draw step.
+ */
 export type Phase =
     | { readonly kind: "Turn"; readonly player: PlayerId }
     | {
@@ -166,7 +171,8 @@ export type Phase =
     }
     | { readonly kind: "ExtensionOffer"; readonly decider: PlayerId; readonly team: TeamIndex }
     | { readonly kind: "RaceOver"; readonly result: RaceResult }
-    | { readonly kind: "GameOver"; readonly winner: TeamIndex; readonly result: RaceResult };
+    | { readonly kind: "GameOver"; readonly winner: TeamIndex; readonly result: RaceResult }
+    | { readonly kind: "Drawing"; readonly player: PlayerId; readonly replacement: boolean };
 
 
 /**

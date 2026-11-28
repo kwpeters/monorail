@@ -9,14 +9,15 @@ import { viewFor } from "./view.mjs";
 /**
  * Gets the seats the phase lets decide.
  * @param g - The game
- * @returns The seats, in turn order: the player on turn (Turn), every seat of
- * the target team (HazardIncoming), the decider (ExtensionOffer), or none
- * (RaceOver, GameOver)
+ * @returns The seats, in turn order: the player on turn (Turn, Drawing), every
+ * seat of the target team (HazardIncoming), the decider (ExtensionOffer), or
+ * none (RaceOver, GameOver)
  */
 export function deciders(g: Game): ReadonlyArray<PlayerState> {
     const phase = g.phase;
     switch (phase.kind) {
         case "Turn":
+        case "Drawing":
             return g.players.filter((p) => p.seat.id === phase.player);
         case "HazardIncoming":
             return g.players.filter((p) => p.team === phase.target);

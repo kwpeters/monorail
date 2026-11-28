@@ -38,6 +38,7 @@ export interface ViewSeat {
  */
 export type ViewPhase =
     | { readonly kind: "Turn"; readonly player: PlayerId }
+    | { readonly kind: "Drawing"; readonly player: PlayerId; readonly replacement: boolean }
     | {
         readonly kind:     "HazardIncoming";
         readonly attacker: PlayerId;
@@ -96,6 +97,8 @@ function viewPhase(g: Game): ViewPhase {
     switch (phase.kind) {
         case "Turn":
             return { kind: phase.kind, player: phase.player };
+        case "Drawing":
+            return { kind: phase.kind, player: phase.player, replacement: phase.replacement };
         case "HazardIncoming":
             return {
                 kind:     phase.kind,
@@ -209,14 +212,18 @@ function commandsFor(card: Card, v: PlayerView): ReadonlyArray<PlayerCommand> {
 /**
  * Lists every well-formed command the viewer could issue with their hand,
  * whether or not the rules allow it now: each card's plays (attacks on every
- * other team) and its Discard, and the Extension decision for the decider of
- * an open offer.  A card held more than once gives its commands only once.
+ * other team) and its Discard, Draw and DrawFromDiscard for the player in a
+ * draw step, and the Extension decision for the decider of an open offer.  A
+ * card held more than once gives its commands only once.
  * @param v - The viewer's view
- * @returns The commands, in hand order, then the Extension decision
+ * @returns The draws, then the commands in hand order, then the Extension
+ * decision
  */
 export function candidateCommands(v: PlayerView): ReadonlyArray<PlayerCommand> {
+    const draws = v.phase.kind === "Drawing" && v.phase.player === v.me.id;
     const decides = v.phase.kind === "ExtensionOffer" && v.phase.decider === v.me.id;
     return [
+        ...(draws ? [{ type: "Draw" }, { type: "DrawFromDiscard" }] as const : []),
         ...[...new Set(v.me.hand)].flatMap((card) => commandsFor(card, v)),
         ...(decides ? [{ type: "CallExtension" }, { type: "DeclineExtension" }] as const : []),
     ];

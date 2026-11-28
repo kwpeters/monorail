@@ -15,6 +15,7 @@ import {
     buildGame, deckFor, deepFreeze, oneOnOne, seatFor, threeByTwo, threeSolo, twoByTwo, unlandableHazard,
     withDrawOptions, type GameParts
 } from "./testHelpers.mjs";
+import { eventsFor } from "./view.mjs";
 
 
 const configs: ReadonlyArray<[number, () => GameConfig, DeckKind, number]> = [
@@ -114,6 +115,12 @@ function gameWhereAnnHolds(hand: ReadonlyArray<Card>, parts: Partial<GameParts> 
 const replenishing = {
     four: withDrawOptions(twoByTwo(), { replenish: true, drawFromDiscard: false }),
     two:  withDrawOptions(oneOnOne(), { replenish: true, drawFromDiscard: false }),
+};
+
+
+/** A config that allows drawing from the discard pile, so turns start with a draw step. */
+const drawing = {
+    four: withDrawOptions(twoByTwo(), { replenish: true, drawFromDiscard: true }),
 };
 
 
@@ -846,6 +853,151 @@ describe("engine", () => {
         it("gives Delayed Action in classic mode when the last card was drawn", () => {
             const outcome = resultOf(annWinsRace({ drawPile: [] })).outcome;
             expect(outcome.kind === "TripCompleted" && outcome.delayedAction).toBeTrue();
+        });
+
+
+        describe("draw step", () => {
+
+            const draw: PlayerCommand = { type: "Draw" };
+            const drawFromDiscard: PlayerCommand = { type: "DrawFromDiscard" };
+
+
+            /** Ann discards a 25 in a game that allows drawing from the discard pile. */
+            function annDiscards(parts: Partial<GameParts> = {}): Applied {
+                const g = gameWhereAnnHolds(annHand, { config: drawing.four, ...parts });
+                return play(g, ann, { type: "Discard", card: Card.dist25 });
+            }
+
+
+            it("starts a turn with a draw step and no draw when drawing from the discard pile is allowed", () => {
+                const { game, events } = annDiscards();
+                expect(events).toEqual([
+                    { type: "CardDiscarded", player: ann, card: Card.dist25 },
+                    { type: "TurnStarted", player: bob },
+                ]);
+                expect(game.players[1]!.hand.length).toBe(6);
+                expect(game.phase).toEqual({ kind: "Drawing", player: bob, replacement: false });
+            });
+
+
+            it("starts a race with a draw step", () => {
+                const { game, events } = createGame(drawing.four, createDeck()).throwIfFailed();
+                expect(events.map((e) => e.type)).toEqual(["RaceDealt", "TurnStarted"]);
+                expect(game.players[0]!.hand.length).toBe(6);
+                expect(game.phase).toEqual({ kind: "Drawing", player: ann, replacement: false });
+            });
+
+
+            it("refuses every other command in a draw step", () => {
+                const { game } = annDiscards();
+                const others: ReadonlyArray<PlayerCommand> = [
+                    { type: "Drive", card: Card.dist25 },
+                    { type: "Remedy", card: Card.roll },
+                    { type: "PlaySafety", card: Card.drivingAce },
+                    { type: "Attack", card: Card.accident, targetTeam: team0 },
+                    { type: "Discard", card: Card.roll },
+                ];
+                for (const cmd of others) {
+                    expect(refuse(game, bob, cmd)).withContext(cmd.type).toEqual({ reason: "MustDrawFirst" });
+                }
+                for (const by of [ann, cy, di]) {
+                    for (const cmd of [draw, drawFromDiscard, discardRoll]) {
+                        expect(refuse(game, by, cmd)).withContext(`${by} ${cmd.type}`)
+                        .toEqual({ reason: "NotYourTurn", current: seatFor("Bob").name });
+                    }
+                }
+            });
+
+
+            it("draws the top of the draw pile on Draw and hides it from the other players", () => {
+                const { game, events } = play(annDiscards().game, bob, draw);
+                expect(events).toEqual([{ type: "CardDrawn", player: bob, card: Card.dist200 }]);
+                expect(game.players[1]!.hand).toEqual([...six(Card.roll), Card.dist200]);
+                expect(game.drawPile).toEqual([Card.spareTire]);
+                expect(game.phase).toEqual({ kind: "Turn", player: bob });
+                expect(eventsFor(ann, events)).toEqual([{ type: "CardDrawn", player: bob, card: null }]);
+            });
+
+
+            it("takes the top discard on DrawFromDiscard and shows it to every player", () => {
+                const before = annDiscards().game;
+                const { game, events } = play(before, bob, drawFromDiscard);
+                expect(events).toEqual([{ type: "DiscardTaken", player: bob, card: Card.dist25 }]);
+                expect(game.players[1]!.hand).toEqual([...six(Card.roll), Card.dist25]);
+                expect(game.discardPile).toEqual(before.discardPile.slice(0, -1));
+                expect(game.drawPile).toEqual(before.drawPile);
+                expect(game.phase).toEqual({ kind: "Turn", player: bob });
+                expect(eventsFor(ann, events)).toEqual(events);
+            });
+
+
+            it("refuses DrawFromDiscard on an empty discard pile", () => {
+                const { game } = createGame(drawing.four, createDeck()).throwIfFailed();
+                expect(game.discardPile).toEqual([]);
+                expect(refuse(game, ann, drawFromDiscard)).toEqual({ reason: "DiscardPileEmpty" });
+                expect(play(game, ann, draw).game.phase).toEqual({ kind: "Turn", player: ann });
+            });
+
+
+            it("refuses a draw after the draw", () => {
+                const { game } = play(annDiscards().game, bob, draw);
+                for (const cmd of [draw, drawFromDiscard]) {
+                    expect(refuse(game, bob, cmd)).withContext(cmd.type).toEqual({ reason: "AlreadyDrew" });
+                }
+            });
+
+
+            it("asks for two draws after a Coup Fourre", () => {
+                const g = annAttacks(Card.flatTire, { config: drawing.four });
+                const answered = play(g, bob, { type: "CoupFourre", card: Card.punctureProof });
+                expect(answered.events.map((e) => e.type)).toEqual(["CoupFourrePlayed"]);
+                expect(answered.game.phase).toEqual({ kind: "Drawing", player: bob, replacement: true });
+                expect(answered.game.players[1]!.hand.length).toBe(5);
+
+                const top = answered.game.discardPile.at(-1)!;
+                const { game, events } = play(answered.game, bob, drawFromDiscard);
+                expect(events).toEqual([
+                    { type: "DiscardTaken", player: bob, card: top },
+                    { type: "TurnStarted", player: bob },
+                ]);
+                expect(game.players[1]!.hand.length).toBe(6);
+                expect(game.phase).toEqual({ kind: "Drawing", player: bob, replacement: false });
+            });
+
+
+            it("skips the draw step when both piles are empty", () => {
+                // Only the pile lengths matter here, so the cards are not
+                // conserved and the invariants are not checked.
+                const turn = gameWhereAnnHolds(annHand, {
+                    config: drawing.four,
+                    zones:  [rollingAt(), newZone()],
+                });
+                const driven = applyPlayerCommand(
+                    { ...turn, drawPile: [], discardPile: [] },
+                    ann,
+                    { type: "Drive", card: Card.dist25 }
+                ).throwIfFailed();
+                expect(driven.events.map((e) => e.type)).toEqual(["DistancePlayed", "TurnStarted"]);
+                expect(driven.game.phase).toEqual({ kind: "Turn", player: bob });
+
+                const window = annAttacks(Card.flatTire, { config: drawing.four });
+                const answered = applyPlayerCommand(
+                    { ...window, drawPile: [], discardPile: [] },
+                    bob,
+                    { type: "CoupFourre", card: Card.punctureProof }
+                ).throwIfFailed();
+                expect(answered.events.map((e) => e.type)).toEqual(["CoupFourrePlayed", "TurnStarted"]);
+                expect(answered.game.phase).toEqual({ kind: "Turn", player: bob });
+            });
+
+
+            it("keeps the automatic draw when only the replenish option is on", () => {
+                const { game, events } = annDiscards({ config: replenishing.four });
+                expect(events.map((e) => e.type)).toEqual(["CardDiscarded", "TurnStarted", "CardDrawn"]);
+                expect(game.phase).toEqual({ kind: "Turn", player: bob });
+                expect(refuse(game, bob, draw)).toEqual({ reason: "AlreadyDrew" });
+            });
+
         });
 
 

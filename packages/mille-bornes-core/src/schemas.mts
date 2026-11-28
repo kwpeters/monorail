@@ -75,6 +75,8 @@ export const playerCommandSchema: z.ZodType<PlayerCommand> = z.discriminatedUnio
     z.strictObject({ type: z.literal("CoupFourre"), card: safetyCardSchema }),
     z.strictObject({ type: z.literal("CallExtension") }),
     z.strictObject({ type: z.literal("DeclineExtension") }),
+    z.strictObject({ type: z.literal("Draw") }),
+    z.strictObject({ type: z.literal("DrawFromDiscard") }),
 ]);
 
 
@@ -177,6 +179,11 @@ const gameSchema: z.ZodType<Game> = z.strictObject({
             kind:   z.literal("GameOver"),
             winner: teamIndexSchema,
             result: raceResultSchema,
+        }),
+        z.strictObject({
+            kind:        z.literal("Drawing"),
+            player:      playerIdSchema,
+            replacement: z.boolean(),
         }),
     ]),
 });

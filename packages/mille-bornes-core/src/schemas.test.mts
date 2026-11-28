@@ -104,6 +104,8 @@ const validCommands: ReadonlyArray<PlayerCommand> = [
     { type: "CoupFourre", card: Card.drivingAce },
     { type: "CallExtension" },
     { type: "DeclineExtension" },
+    { type: "Draw" },
+    { type: "DrawFromDiscard" },
 ];
 
 
@@ -170,6 +172,8 @@ describe("schemas", () => {
                 { type: "Teleport" },
                 { type: "Drive", card: Card.dist100, extra: 1 },
                 { type: "CallExtension", extra: 1 },
+                { type: "Draw", card: Card.roll },
+                { type: "DrawFromDiscard", card: Card.roll },
                 { type: "Drive", card: Card.roll },
                 { type: "Remedy", card: Card.stop },
                 { type: "PlaySafety", card: Card.roll },
@@ -279,6 +283,20 @@ describe("schemas", () => {
             const g = fresh({ ...oneOnOne(), drawOptions: defaultDrawOptions }, "Reduced");
             expect(roundTrip(g)).toEqual(g);
             expect(roundTrip(g).config.drawOptions).toEqual(defaultDrawOptions);
+        });
+
+
+        it("round-trips a game in a draw step", () => {
+            const config = { ...twoByTwo(), drawOptions: defaultDrawOptions };
+            const first = fresh(config, "Standard");
+            expect(first.phase).toEqual({ kind: "Drawing", player: ann.id, replacement: false });
+            expect(roundTrip(first)).toEqual(first);
+            const replacement = buildGame({
+                config,
+                hands: [six(Card.roll), [], six(Card.dist50), six(Card.dist75)],
+                phase: { kind: "Drawing", player: bob.id, replacement: true },
+            });
+            expect(roundTrip(replacement)).toEqual(replacement);
         });
 
 

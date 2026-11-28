@@ -16,7 +16,9 @@ export type PlayerCommand =
     | { readonly type: "Discard"; readonly card: Card }
     | { readonly type: "CoupFourre"; readonly card: SafetyCard }
     | { readonly type: "CallExtension" }
-    | { readonly type: "DeclineExtension" };
+    | { readonly type: "DeclineExtension" }
+    | { readonly type: "Draw" }
+    | { readonly type: "DrawFromDiscard" };
 
 
 /**

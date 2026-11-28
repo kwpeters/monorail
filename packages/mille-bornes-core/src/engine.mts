@@ -23,6 +23,12 @@ const handSize = 6;
 const maxDeckSize = 106;
 
 
+// Adds `card` to the hand of `g.players[index]`.
+function withCard(g: Game, index: number, card: Card): ReadonlyArray<PlayerState> {
+    return g.players.map((p, i) => i === index ? { ...p, hand: [...p.hand, card] } : p);
+}
+
+
 // The player draws the top card of the draw pile, unless it is empty.
 function drawCard(g: Game, index: number, events: ReadonlyArray<GameEvent>): Applied {
     const player = g.players[index]!.seat.id;
@@ -35,7 +41,7 @@ function drawCard(g: Game, index: number, events: ReadonlyArray<GameEvent>): App
     return {
         game: {
             ...g,
-            players: g.players.map((p, i) => i === index ? { ...p, hand: [...p.hand, card] } : p),
+            players: withCard(g, index, card),
             drawPile,
         },
         events: [...events, { type: "CardDrawn", player, card }],
@@ -43,11 +49,40 @@ function drawCard(g: Game, index: number, events: ReadonlyArray<GameEvent>): App
 }
 
 
+// The player takes the top card of the discard pile, unless it is empty.
+function takeDiscard(g: Game, index: number): Applied {
+    const player = g.players[index]!.seat.id;
+    const top = Option.fromNullable(g.discardPile.at(-1));
+    if (top.isNone) {
+        return { game: g, events: [] };
+    }
+    const card = top.value;
+    return {
+        game: {
+            ...g,
+            players:     withCard(g, index, card),
+            discardPile: g.discardPile.slice(0, -1),
+        },
+        events: [{ type: "DiscardTaken", player, card }],
+    };
+}
+
+
+// A draw point is a draw step (phase Drawing) when drawing from the discard
+// pile is allowed and there is a card on either pile to draw.
+function hasDrawStep(g: Game): boolean {
+    return g.config.drawOptions.drawFromDiscard &&
+        (g.drawPile.length > 0 || g.discardPile.length > 0);
+}
+
+
 /**
- * Starts a player's turn: the player draws the top card of the draw pile,
- * unless it is empty.  When the draw takes the last card and leaves a dead
- * position (see `isDeadPosition()`), the race ends at once as Exhausted, so
- * nobody has to make a pointless discard.
+ * Starts a player's turn.  With a draw step (see `hasDrawStep()`) the game
+ * waits in phase Drawing for the player to choose a pile.  Otherwise the
+ * player draws the top card of the draw pile, unless it is empty; when that
+ * draw takes the last card and leaves a dead position (see
+ * `isDeadPosition()`), the race ends at once as Exhausted, so nobody has to
+ * make a pointless discard.
  * @param g - The game
  * @param index - The index in `g.players` of the player whose turn starts
  * @param events - The events so far; the new ones are appended
@@ -56,6 +91,12 @@ function drawCard(g: Game, index: number, events: ReadonlyArray<GameEvent>): App
 function startTurn(g: Game, index: number, events: ReadonlyArray<GameEvent>): Applied {
     const player = g.players[index]!.seat.id;
     const started: GameEvent = { type: "TurnStarted", player };
+    if (hasDrawStep(g)) {
+        return {
+            game:   { ...g, phase: { kind: "Drawing", player, replacement: false } },
+            events: [...events, started],
+        };
+    }
     const drawn = drawCard({ ...g, phase: { kind: "Turn", player } }, index, [...events, started]);
     return isDeadPosition(drawn.game) ?
         finishRace(drawn.game, exhausted(drawn.game), drawn.events) :
@@ -309,10 +350,29 @@ function coupFourre(
         phase:   { kind: "Turn", player: seat.id },
     };
     const played: GameEvent = { type: "CoupFourrePlayed", player: seat.id, card, team, hazard };
+    if (hasDrawStep(game)) {
+        return new SucceededResult({
+            game:   { ...game, phase: { kind: "Drawing", player: seat.id, replacement: true } },
+            events: [played],
+        });
+    }
     // The replacement draw; the extra turn (with its own draw) follows, like
     // any safety, unless the player has no cards left.
     const drawn = drawCard(game, index, [played]);
     return new SucceededResult(nextTurn(drawn.game, index, drawn.events));
+}
+
+
+// Ends a draw step with a draw from the chosen pile.  A turn's draw goes on
+// to the turn; a Coup Fourre's replacement draw starts the extra turn, which
+// has its own draw step.
+function drawFrom(g: Game, index: number, discard: boolean): Applied {
+    const player = g.players[index]!.seat.id;
+    const replacement = g.phase.kind === "Drawing" && g.phase.replacement;
+    const drawn = discard ? takeDiscard(g, index) : drawCard(g, index, []);
+    return replacement ?
+        nextTurn(drawn.game, index, drawn.events) :
+        { game: { ...drawn.game, phase: { kind: "Turn", player } }, events: drawn.events };
 }
 
 
@@ -324,7 +384,9 @@ function coupFourre(
  * When the hazard's safety is already on any team's drive pile, no one can
  * hold it, so no window opens: the hazard lands at once and the events are
  * HazardPlayed then HazardLanded.
- * CallExtension and DeclineExtension resolve an Extension offer.
+ * CallExtension and DeclineExtension resolve an Extension offer.  Draw and
+ * DrawFromDiscard end a draw step with the top card of the draw pile (event
+ * CardDrawn) or of the discard pile (event DiscardTaken).
  * @param g - The game
  * @param by - The player issuing the command
  * @param cmd - The command
@@ -352,6 +414,9 @@ export function applyPlayerCommand(
             case "CallExtension":
             case "DeclineExtension":
                 return decideExtension(g, cmd.type === "CallExtension");
+            case "Draw":
+            case "DrawFromDiscard":
+                return new SucceededResult(drawFrom(g, index, cmd.type === "DrawFromDiscard"));
         }
     });
 }
@@ -459,8 +524,8 @@ export function applySystemCommand(g: Game, cmd: SystemCommand): Result<Applied,
 /**
  * Deals a race: resets every zone, the discard pile and Extension, deals 6
  * cards to each player (`players[i]` gets `deck[6i]` to `deck[6i + 5]`), and
- * starts the first player's turn with a draw.  Race n's first player is
- * `players[(n - 1) % players.length]`.  Team points are kept.
+ * starts the first player's turn with a draw, or a draw step.  Race n's first
+ * player is `players[(n - 1) % players.length]`.  Team points are kept.
  * @internal Exported for `engine.test.mts`; use `createGame()` and
  * `applySystemCommand()` instead.
  * @param config - The game's config (assumed valid)

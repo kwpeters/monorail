@@ -75,6 +75,9 @@ describe("rejection", () => {
                 { reason: "SeatAlreadyJoined" },
                 { reason: "OrganizerCannotLeave" },
                 { reason: "DrawFromDiscardNeedsReplenish" },
+                { reason: "MustDrawFirst" },
+                { reason: "AlreadyDrew" },
+                { reason: "DiscardPileEmpty" },
             ];
             for (const rejection of rejections) {
                 const text = describeRejection(rejection);

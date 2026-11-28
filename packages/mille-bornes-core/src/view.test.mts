@@ -10,7 +10,7 @@ import { type Rejection } from "./rejection.mjs";
 import { checkCommand, contextFromGame, contextFromView } from "./rules.mjs";
 import { scoreRace, standardScoring, type RaceOutcome } from "./scoring.mjs";
 import {
-    buildGame, deckFor, oneOnOne, seatFor, threeSolo, twoByTwo, type GameParts
+    buildGame, deckFor, oneOnOne, seatFor, threeSolo, twoByTwo, withDrawOptions, type GameParts
 } from "./testHelpers.mjs";
 import { candidateCommands, eventsFor, legalPlays, viewFor, type PlayerView } from "./view.mjs";
 
@@ -151,6 +151,27 @@ function offerTo(decider: PlayerId, team: TeamIndex): Game {
         zones:  zonesForOffer(2, phase),
         phase,
     });
+}
+
+
+/** A config that allows drawing from the discard pile. */
+const drawing = withDrawOptions(oneOnOne(), { replenish: true, drawFromDiscard: true });
+
+
+/** A 2-seat game in Ann's draw step, with cards on both piles. */
+function annDrawing(): Game {
+    return buildGame({
+        config:   drawing,
+        hands:    [[Card.roll, Card.dist75], [Card.dist25]],
+        drawPile: [Card.dist100],
+        phase:    { kind: "Drawing", player: ann.id, replacement: false },
+    });
+}
+
+
+/** A 2-seat game in Ann's first draw step, with an empty discard pile. */
+function annDrawingFirst(): Game {
+    return createGame(drawing, deckFor([], [], "Reduced")).throwIfFailed().game;
 }
 
 
@@ -307,6 +328,15 @@ describe("view", () => {
         });
 
 
+        it("shows the draw step to every player", () => {
+            const g = annDrawing();
+            for (const { seat } of g.players) {
+                expect(view(g, seat.id).phase).withContext(seat.name)
+                .toEqual({ kind: "Drawing", player: ann.id, replacement: false });
+            }
+        });
+
+
         it("refuses a player who is not in the game", () => {
             expect(viewFor(leakGame(leakPhases[0]!), seatFor("Zed").id).throwIfSucceeded())
             .toEqual({ reason: "NotInGame" });
@@ -316,6 +346,14 @@ describe("view", () => {
 
 
     describe("eventsFor()", () => {
+
+        it("shows a card taken from the discard pile to every player", () => {
+            const { events } = applyPlayerCommand(annDrawing(), ann.id, { type: "DrawFromDiscard" })
+            .throwIfFailed();
+            expect(events.map((e) => e.type)).toEqual(["DiscardTaken"]);
+            expect(eventsFor(bob.id, events)).toEqual(events);
+        });
+
 
         it("shows a drawn card only to the drawer", () => {
             const { events } = createGame(oneOnOne(), deckFor([], [], "Reduced")).throwIfFailed();
@@ -338,6 +376,8 @@ describe("view", () => {
                 accidentOnAnnsTeam(),
                 offerTo(bob.id, team1),
                 play(play(annAt625(), ann.id, drive75), ann.id, callExtension),
+                annDrawing(),
+                annDrawingFirst(),
             ];
             for (const g of games) {
                 for (const { seat } of g.players) {
@@ -383,6 +423,10 @@ describe("view", () => {
                 [offer, ann.id, { type: "Discard", card: Card.roll }],
                 [offer, bob.id, { type: "Discard", card: Card.dist50 }],
                 [over, ann.id, { type: "Discard", card: Card.roll }],
+                [annDrawing(), ann.id, drive75],
+                [annDrawing(), bob.id, { type: "Draw" }],
+                [annDrawingFirst(), ann.id, { type: "DrawFromDiscard" }],
+                [annNeedsRoll(), ann.id, { type: "Draw" }],
             ];
             for (const [g, by, cmd] of scripted) {
                 const engine = applyPlayerCommand(g, by, cmd).throwIfSucceeded();
@@ -433,6 +477,15 @@ describe("view", () => {
             .toEqual([{ type: "Drive", card: Card.dist50 }, { type: "Discard", card: Card.dist50 }]);
         });
 
+
+        it("offers Draw then DrawFromDiscard only to the player in a draw step", () => {
+            const g = annDrawing();
+            expect(candidateCommands(view(g, ann.id)).slice(0, 2))
+            .toEqual([{ type: "Draw" }, { type: "DrawFromDiscard" }]);
+            expect(candidateCommands(view(g, bob.id)))
+            .toEqual([{ type: "Drive", card: Card.dist25 }, { type: "Discard", card: Card.dist25 }]);
+        });
+
     });
 
 
@@ -465,6 +518,16 @@ describe("view", () => {
         });
 
 
+        it("offers only the draws, and only to the player, in a draw step", () => {
+            expect(legalPlays(view(annDrawing(), ann.id)))
+            .toEqual([{ type: "Draw" }, { type: "DrawFromDiscard" }]);
+            expect(legalPlays(view(annDrawingFirst(), ann.id))).toEqual([{ type: "Draw" }]);
+            for (const g of [annDrawing(), annDrawingFirst()]) {
+                expect(legalPlays(view(g, bob.id))).toEqual([]);
+            }
+        });
+
+
         it("offers exactly the candidates the engine accepts", () => {
             const games = [
                 ...leakPhases.map(leakGame),
@@ -472,6 +535,8 @@ describe("view", () => {
                 annNeedsRoll(),
                 annAt625(),
                 offerTo(ann.id, team0),
+                annDrawing(),
+                annDrawingFirst(),
             ];
             for (const g of games) {
                 for (const { seat } of g.players) {

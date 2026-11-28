@@ -7,7 +7,7 @@ import { Points } from "./points.mjs";
 import { type Rejection } from "./rejection.mjs";
 import { checkCommand, contextFromGame, type PlayContext } from "./rules.mjs";
 import { scoreRace, standardScoring } from "./scoring.mjs";
-import { buildGame, oneOnOne, seatFor } from "./testHelpers.mjs";
+import { buildGame, oneOnOne, seatFor, withDrawOptions } from "./testHelpers.mjs";
 
 
 const ann = seatFor("Ann");
@@ -28,10 +28,15 @@ const extensionCommands: ReadonlyArray<PlayerCommand> = [
     { type: "CallExtension" },
     { type: "DeclineExtension" },
 ];
-const allCommands = [...otherCommands, ...extensionCommands];
+const drawCommands: ReadonlyArray<PlayerCommand> = [
+    { type: "Draw" },
+    { type: "DrawFromDiscard" },
+];
+const allCommands = [...otherCommands, ...extensionCommands, ...drawCommands];
 
 
 const annsTurn: PlayContext["phase"] = { kind: "Turn", player: ann.id, playerName: ann.name };
+const annDrawing: PlayContext["phase"] = { kind: "Drawing", player: ann.id, playerName: ann.name };
 const annDeciding: PlayContext["phase"] = {
     kind:        "ExtensionOffer",
     decider:     ann.id,
@@ -52,6 +57,7 @@ function annsContext(phase: PlayContext["phase"]): PlayContext {
         hand:         [Card.roll, Card.dist100, Card.drivingAce, Card.accident],
         zones:        [newZone(), newZone()],
         tripDistance: 700 as Miles,
+        discardEmpty: false,
         phase,
     };
 }
@@ -78,6 +84,7 @@ describe("rules", () => {
                 hand:         [Card.stop],
                 zones:        g.teams.map((t) => t.zone),
                 tripDistance: 700 as Miles,
+                discardEmpty: false,
                 phase:        annsTurn,
             });
         });
@@ -93,6 +100,19 @@ describe("rules", () => {
                 phase: { kind: "ExtensionOffer", decider: ann.id, team: team0 },
             });
             expect(contextFromGame(g, bob.id).throwIfFailed().phase).toEqual(annDeciding);
+        });
+
+
+        it("names the player in a draw step and says whether the discard pile is empty", () => {
+            const g = buildGame({
+                config: withDrawOptions(oneOnOne(), { replenish: true, drawFromDiscard: true }),
+                hands:  [[Card.roll], [Card.stop]],
+                phase:  { kind: "Drawing", player: ann.id, replacement: false },
+            });
+            expect(contextFromGame(g, bob.id).throwIfFailed().phase).toEqual(annDrawing);
+            expect(contextFromGame(g, bob.id).throwIfFailed().discardEmpty).toBeFalse();
+            const empty = { ...g, discardPile: [] };
+            expect(contextFromGame(empty, bob.id).throwIfFailed().discardEmpty).toBeTrue();
         });
 
 
@@ -164,6 +184,36 @@ describe("rules", () => {
             }
             expect(refusal(annsContext(annsTurn), { type: "CoupFourre", card: Card.drivingAce }))
             .toEqual({ reason: "NoWindowOpen" });
+        });
+
+
+        it("lets only the player draw in a draw step, and nothing else", () => {
+            for (const cmd of drawCommands) {
+                expect(checkCommand(annsContext(annDrawing), cmd).succeeded).withContext(cmd.type)
+                .toBeTrue();
+                const bobsContext = { ...annsContext(annDrawing), me: bob.id, myTeam: team1 };
+                expect(refusal(bobsContext, cmd)).withContext(cmd.type)
+                .toEqual({ reason: "NotYourTurn", current: ann.name });
+            }
+            for (const cmd of [...otherCommands, ...extensionCommands]) {
+                expect(refusal(annsContext(annDrawing), cmd)).withContext(cmd.type)
+                .toEqual({ reason: "MustDrawFirst" });
+            }
+        });
+
+
+        it("refuses DrawFromDiscard on an empty discard pile", () => {
+            const ctx = { ...annsContext(annDrawing), discardEmpty: true };
+            expect(refusal(ctx, { type: "DrawFromDiscard" })).toEqual({ reason: "DiscardPileEmpty" });
+            expect(checkCommand(ctx, { type: "Draw" }).succeeded).toBeTrue();
+        });
+
+
+        it("refuses a draw during a turn", () => {
+            for (const cmd of drawCommands) {
+                expect(refusal(annsContext(annsTurn), cmd)).withContext(cmd.type)
+                .toEqual({ reason: "AlreadyDrew" });
+            }
         });
 
 

@@ -150,6 +150,77 @@ describe("invariants", () => {
         });
 
 
+        describe("a draw step", () => {
+
+            const config = withDrawOptions(oneOnOne(), defaultDrawOptions);
+            const six = [Card.roll, Card.roll, Card.roll, Card.dist25, Card.dist50, Card.dist75];
+
+
+            /** Ann's draw step with `hand`; Bob holds a Roll. */
+            function drawStep(hand: ReadonlyArray<Card>, replacement = false): Game {
+                const bob = config.teams[1]![0]!.id;
+                const game = buildGame({
+                    config,
+                    hands: [[], [Card.roll]],
+                    phase: { kind: "Turn", player: bob },
+                });
+                const ann = game.players[0]!;
+                // Ann's cards come off the discard pile, so the deck stays whole.
+                const discardPile = [...game.discardPile];
+                for (const card of hand) {
+                    discardPile.splice(discardPile.indexOf(card), 1);
+                }
+                return {
+                    ...game,
+                    players: game.players.map((p, i) => i === 0 ? { ...p, hand } : p),
+                    discardPile,
+                    phase:   { kind: "Drawing", player: ann.seat.id, replacement },
+                };
+            }
+
+
+            it("passes with a hand of 1 to 6 cards", () => {
+                for (const n of [1, 6]) {
+                    expect(checkInvariants(drawStep(six.slice(0, n))).succeeded).withContext(String(n))
+                    .toBeTrue();
+                }
+            });
+
+
+            it("passes with an empty hand for a Coup Fourre's replacement draw", () => {
+                expect(checkInvariants(drawStep([], true)).succeeded).toBeTrue();
+            });
+
+
+            it("fails with an empty hand at a turn's draw", () => {
+                expect(failure(drawStep([]))).toContain("holds no cards");
+            });
+
+
+            it("fails with 7 cards in hand", () => {
+                expect(failure(drawStep([...six, Card.dist100]))).toContain("7 cards");
+                expect(failure(drawStep([...six, Card.dist100], true))).toContain("7 cards");
+            });
+
+
+            it("fails when drawing from the discard pile is off", () => {
+                const g = drawStep(six);
+                const drawOptions = { replenish: true, drawFromDiscard: false };
+                const replenishOnly = { ...g, config: { ...g.config, drawOptions } };
+                expect(failure(replenishOnly)).toContain("draw step");
+            });
+
+
+            it("fails on a draw step naming an unknown player", () => {
+                const g = drawStep(six);
+                const zed = PlayerId.tryCreate("00000000-0000-4000-8000-00000000ffff").throwIfFailed();
+                expect(failure({ ...g, phase: { kind: "Drawing", player: zed, replacement: false } }))
+                .toContain("unknown player");
+            });
+
+        });
+
+
         it("fails on a hand of 8", () => {
             const game = fresh(twoByTwo());
             const [card, ...drawPile] = game.drawPile;

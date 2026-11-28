@@ -168,6 +168,29 @@ const checkPhase: Check = (g) => {
                 consistent :
                 inconsistent(`${onTurn.value.seat.name} has the turn but holds no cards.`);
         }
+        case "Drawing": {
+            if (!g.config.drawOptions.drawFromDiscard) {
+                return inconsistent(
+                    "A draw step is open, but drawing from the discard pile is off."
+                );
+            }
+            const drawer = player(phase.player);
+            if (drawer.isNone) {
+                return unknown(phase.player);
+            }
+            // A turn only starts for a player with cards; a Coup Fourre's
+            // replacement draw may follow the player's last card.
+            const { seat, hand } = drawer.value;
+            if (hand.length > 6) {
+                return inconsistent(
+                    `${seat.name} holds ${hand.length} cards in a draw step, ` +
+                    "but at most 6 are allowed."
+                );
+            }
+            return hand.length > 0 || phase.replacement ?
+                consistent :
+                inconsistent(`${seat.name} has a draw step for a turn but holds no cards.`);
+        }
         case "HazardIncoming": {
             const attacker = player(phase.attacker);
             if (attacker.isNone) {

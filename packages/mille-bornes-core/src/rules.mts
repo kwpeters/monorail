@@ -33,8 +33,11 @@ export interface PlayContext {
     readonly zones:        ReadonlyArray<DrivingZone>;
     /** The trip distance currently in force. */
     readonly tripDistance: Miles;
+    /** Whether the discard pile is empty, so there is nothing to take. */
+    readonly discardEmpty: boolean;
     readonly phase:
         | { readonly kind: "Turn"; readonly player: PlayerId; readonly playerName: PlayerName }
+        | { readonly kind: "Drawing"; readonly player: PlayerId; readonly playerName: PlayerName }
         | {
             readonly kind:     "HazardIncoming";
             readonly attacker: PlayerId;
@@ -58,6 +61,8 @@ function contextPhase(
     switch (phase.kind) {
         case "Turn":
             return { ...phase, playerName: nameOf(phase.player) };
+        case "Drawing":
+            return { kind: phase.kind, player: phase.player, playerName: nameOf(phase.player) };
         case "HazardIncoming":
             return phase;
         case "ExtensionOffer":
@@ -89,6 +94,7 @@ export function contextFromGame(g: Game, me: PlayerId): Result<PlayContext, Reje
         hand:         player.hand,
         zones:        g.teams.map((t) => t.zone),
         tripDistance: tripDistance(g.extension),
+        discardEmpty: g.discardPile.length === 0,
         phase:        contextPhase(g.phase, nameOf),
     });
 }
@@ -107,6 +113,7 @@ export function contextFromView(v: PlayerView): PlayContext {
         hand:         v.me.hand,
         zones:        v.teams.map((t) => t.zone),
         tripDistance: v.trip.distance,
+        discardEmpty: v.discardTop === null,
         // viewFor() names only seated players in the phase.
         phase:        contextPhase(v.phase, (id) => v.seats.find((s) => s.id === id)!.name),
     };
@@ -115,6 +122,11 @@ export function contextFromView(v: PlayerView): PlayContext {
 
 function isExtensionDecision(cmd: PlayerCommand): boolean {
     return cmd.type === "CallExtension" || cmd.type === "DeclineExtension";
+}
+
+
+function isDraw(cmd: PlayerCommand): boolean {
+    return cmd.type === "Draw" || cmd.type === "DrawFromDiscard";
 }
 
 
@@ -148,6 +160,8 @@ export function isWellFormed(ctx: PlayContext, cmd: unknown): boolean {
             return cardSchema.safeParse(card).success;
         case "CallExtension":
         case "DeclineExtension":
+        case "Draw":
+        case "DrawFromDiscard":
             return true;
         default:
             return false;
@@ -181,9 +195,22 @@ function checkPhaseAndTurn(ctx: PlayContext, cmd: PlayerCommand): Result<void, R
             if (cmd.type === "CoupFourre") {
                 return refuse({ reason: "NoWindowOpen" });
             }
+            if (isDraw(cmd)) {
+                return refuse({ reason: "AlreadyDrew" });
+            }
             return phase.player === ctx.me ?
                 passed :
                 refuse({ reason: "NotYourTurn", current: phase.playerName });
+        case "Drawing":
+            if (phase.player !== ctx.me) {
+                return refuse({ reason: "NotYourTurn", current: phase.playerName });
+            }
+            if (!isDraw(cmd)) {
+                return refuse({ reason: "MustDrawFirst" });
+            }
+            return cmd.type === "DrawFromDiscard" && ctx.discardEmpty ?
+                refuse({ reason: "DiscardPileEmpty" }) :
+                passed;
         case "HazardIncoming":
             // Any member of the target team may answer, whoever's turn it was.
             if (cmd.type !== "CoupFourre") {
@@ -246,6 +273,8 @@ function checkZone(ctx: PlayContext, cmd: PlayerCommand): Result<Option<ZoneChan
         case "Discard":
         case "CallExtension":
         case "DeclineExtension":
+        case "Draw":
+        case "DrawFromDiscard":
             return noChange;
         case "Attack":
             return checkAttack(ctx, cmd.card, cmd.targetTeam);
@@ -263,8 +292,8 @@ function checkZone(ctx: PlayContext, cmd: PlayerCommand): Result<Option<ZoneChan
  * @param ctx - The player's context
  * @param cmd - The command
  * @returns The change to the player's zone, none for a command that changes
- * no zone now (Attack, Discard, CallExtension, DeclineExtension), or the
- * rejection
+ * no zone now (Attack, Discard, CallExtension, DeclineExtension, Draw,
+ * DrawFromDiscard), or the rejection
  */
 export function checkPlay(
     ctx: PlayContext,
@@ -290,7 +319,9 @@ export function checkPlay(
  * team, then by `canAttack()` on the target's zone.  While a hazard is
  * incoming only a Coup Fourre is allowed, from any member of the target team
  * (whoever's turn it was); it is checked for the team, then the hand, then
- * that the safety counters the hazard.
+ * that the safety counters the hazard.  In a draw step only the player may
+ * act, and only with Draw, or with DrawFromDiscard when the discard pile is
+ * not empty; once the turn is under way, both draws are refused.
  * @param ctx - The player's context
  * @param cmd - The command
  * @returns A successful void result, or the reason the command is refused

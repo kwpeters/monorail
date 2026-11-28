@@ -43,7 +43,10 @@ export type Rejection =
     | { reason: "NoSuchSeat" }
     | { reason: "SeatAlreadyJoined" }
     | { reason: "OrganizerCannotLeave" }
-    | { reason: "DrawFromDiscardNeedsReplenish" };
+    | { reason: "DrawFromDiscardNeedsReplenish" }
+    | { reason: "MustDrawFirst" }
+    | { reason: "AlreadyDrew" }
+    | { reason: "DiscardPileEmpty" };
 
 
 function formatMiles(miles: Miles): string {
@@ -139,5 +142,11 @@ export function describeRejection(r: Rejection): string {
             return "You started this game, so you can't leave it.";
         case "DrawFromDiscardNeedsReplenish":
             return "Drawing from the discard pile needs the discard pile to replenish the draw pile.";
+        case "MustDrawFirst":
+            return "Draw a card first: tap the draw pile or the discard pile.";
+        case "AlreadyDrew":
+            return "You have already drawn a card this turn.";
+        case "DiscardPileEmpty":
+            return "The discard pile is empty. Draw from the draw pile.";
     }
 }
