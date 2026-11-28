@@ -1,5 +1,5 @@
 import { NoneOption, SomeOption } from "@repo/depot/option";
-import { Card, type DistanceCard } from "./card.mjs";
+import { Card, type DistanceCard, type SafetyCard } from "./card.mjs";
 import { type PlayerCommand } from "./commands.mjs";
 import { defaultDrawOptions } from "./drawOptions.mjs";
 import { newZone, type DrivingZone } from "./drivingZone.mjs";
@@ -271,6 +271,122 @@ describe("bot", () => {
             )).toEqual(discard200 as PlayerCommand);
             expect(discards200(rollingAt(...Array<DistanceCard>(9).fill(Card.dist100))))
             .toEqual(discard200 as PlayerCommand);
+        });
+
+
+        describe("discard exposure", () => {
+
+            // Ann cannot drive (her car needs a Roll), so she always discards.
+            const annNeedsRoll = newZone();
+            // Ann rolls under a speed limit, so a 100 or a 200 cannot be driven.
+            const annLimited = { ...rollingAt(), speedLimit: true };
+            const bobBlocked = {
+                ...rollingAt(),
+                status: { kind: "Hazard", hazard: Card.accident },
+            } as const;
+            const holding = (card: SafetyCard): { card: SafetyCard; coupFourre: boolean } => {
+                return { card, coupFourre: false };
+            };
+            const classicOptions = { replenish: false, drawFromDiscard: false };
+            const replenishOnly = { replenish: true, drawFromDiscard: false };
+
+            // Ann's discard in a 2-seat game, with Bob holding one card.
+            function annDiscards(
+                hand: ReadonlyArray<Card>,
+                zones: ReadonlyArray<DrivingZone>,
+                options = defaultDrawOptions
+            ): Card | null {
+                const g = buildGame({
+                    config: withDrawOptions(oneOnOne(), options),
+                    hands:  [hand, [Card.dist25]],
+                    zones,
+                });
+                const choice = choose(view(g, ann.id), () => 0);
+                return choice?.type === "Discard" ? choice.card : null;
+            }
+
+
+            it("does not discard a remedy that the next team needs", () => {
+                const annWithAce = { ...annNeedsRoll, safeties: [holding(Card.drivingAce)] };
+                expect(annDiscards([Card.repairs, Card.dist25], [annWithAce, bobBlocked]))
+                .toBe(Card.dist25);
+            });
+
+
+            it("discards the useless remedy when the next team does not need it", () => {
+                const annWithAce = { ...annNeedsRoll, safeties: [holding(Card.drivingAce)] };
+                expect(annDiscards([Card.repairs, Card.dist25], [annWithAce, rollingAt()]))
+                .toBe(Card.repairs);
+            });
+
+
+            it("does not discard a hazard that could hit the robot's own team", () => {
+                const bobProtected = { ...rollingAt(), safeties: [holding(Card.punctureProof)] };
+                expect(annDiscards([Card.flatTire, Card.dist100], [annLimited, bobProtected]))
+                .toBe(Card.dist100);
+            });
+
+
+            it("discards an unplayable hazard that cannot hit anyone", () => {
+                // Ann has Extra Tank; Bob cannot be hit while his car needs a Roll.
+                const annTanked = { ...annLimited, safeties: [holding(Card.extraTank)] };
+                expect(annDiscards([Card.outOfGas, Card.dist100], [annTanked, newZone()]))
+                .toBe(Card.outOfGas);
+            });
+
+
+            it("does not discard a Roll when the next team needs one", () => {
+                const hand = [Card.roll, Card.roll, Card.dist100];
+                expect(annDiscards(hand, [annLimited, newZone()])).toBe(Card.dist100);
+                expect(annDiscards(hand, [annLimited, rollingAt()])).toBe(Card.roll);
+            });
+
+
+            it("does not discard the distance card that completes the next team's trip", () => {
+                const hand = [Card.dist25, Card.dist25, Card.dist100];
+                const at675 = rollingAt(
+                    Card.dist200, Card.dist200, Card.dist100, Card.dist100, Card.dist50, Card.dist25
+                );
+                expect(annDiscards(hand, [annNeedsRoll, at675])).toBe(Card.dist100);
+                expect(annDiscards(hand, [annNeedsRoll, rollingAt(Card.dist200, Card.dist100)]))
+                .toBe(Card.dist25);
+            });
+
+
+            it("keeps a high distance card even when another card is exposed", () => {
+                const annWithAce = { ...annNeedsRoll, safeties: [holding(Card.drivingAce)] };
+                expect(annDiscards([Card.repairs, Card.dist200], [annWithAce, bobBlocked]))
+                .toBe(Card.repairs);
+            });
+
+
+            it("looks past a seat without cards to the player who draws next", () => {
+                const hand = [Card.roll, Card.roll, Card.dist100];
+                const discardWith = (zones: ReadonlyArray<DrivingZone>): PlayerCommand | null => {
+                    const g = buildGame({
+                        config: withDrawOptions(threeSolo(), defaultDrawOptions),
+                        hands:  [hand, [], [Card.dist25]],
+                        zones,
+                    });
+                    return choose(view(g, ann.id), () => 0);
+                };
+                // Bob needs a Roll but is skipped; Cy, who plays next, rolls.
+                expect(discardWith([annLimited, newZone(), rollingAt()]))
+                .toEqual({ type: "Discard", card: Card.roll });
+                // Cy needs a Roll.
+                expect(discardWith([annLimited, rollingAt(), newZone()]))
+                .toEqual({ type: "Discard", card: Card.dist100 });
+            });
+
+
+            it("ignores exposure in classic and replenish-only games", () => {
+                const annWithAce = { ...annNeedsRoll, safeties: [holding(Card.drivingAce)] };
+                for (const options of [classicOptions, replenishOnly]) {
+                    const zones = [annWithAce, bobBlocked];
+                    expect(annDiscards([Card.repairs, Card.dist25], zones, options)).toBe(Card.repairs);
+                }
+            });
+
         });
 
 

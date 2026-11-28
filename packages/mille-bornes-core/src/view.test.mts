@@ -206,6 +206,7 @@ describe("view", () => {
             expect(v.gameId).toBe(g.config.id);
             expect(v.raceNumber).toBe(1);
             expect(v.length).toBe("Full");
+            expect(v.drawOptions).toEqual(g.config.drawOptions);
             expect(v.teams).toEqual(g.teams.map((t, i) => ({
                 index:  i as TeamIndex,
                 zone:   t.zone,

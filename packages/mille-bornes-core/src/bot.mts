@@ -5,7 +5,9 @@ import {
     safetyCardSchema, safetyFor, type HazardCard
 } from "./card.mjs";
 import { type PlayerCommand } from "./commands.mjs";
-import { hasSafety, playRemedy, playSafety, zoneMiles } from "./drivingZone.mjs";
+import {
+    canAttack, hasSafety, playDistance, playRemedy, playSafety, zoneMiles
+} from "./drivingZone.mjs";
 import { legalPlays, type PlayerView } from "./view.mjs";
 
 
@@ -81,6 +83,52 @@ function discardRank(card: Card, view: PlayerView, legal: ReadonlyArray<PlayerCo
 }
 
 
+// The rank of an exposed discard (see `isExposed()`): after every unexposed
+// card the robot would sooner discard, up to a 100, and ahead of a 200 or a
+// safety, which it keeps.  A card whose own rank is higher keeps it.
+const exposedRank = 4150;
+// Scales the exposure-adjusted rank so the card's own rank breaks its ties.
+const rankScale = 10_000;
+
+
+// The seat that takes the turn after the robot discards: the next one in turn
+// order that will hold cards (the robot's own seat comes last).  It is public:
+// every seat's hand size is in the view.
+function seatAfterDiscard(view: PlayerView): Option<PlayerView["seats"][number]> {
+    const at = view.seats.findIndex((s) => s.isMe);
+    const order = view.seats.map((_, k) => view.seats[(at + 1 + k) % view.seats.length]!);
+    return Option.fromNullable(order.find((s) => (s.isMe ? s.handSize - 1 : s.handSize) > 0));
+}
+
+
+// Whether discarding `card` hands the next player something to use at once.
+// With drawFromDiscard on, the next player takes the discarded card as the top
+// discard and may play it in the same turn.  Only a player of another team
+// matters; a teammate taking the card is no loss.  A safety is never
+// discarded (it is played first), so it needs no check.
+function isExposed(card: Card, view: PlayerView): boolean {
+    const next = seatAfterDiscard(view);
+    if (!view.drawOptions.drawFromDiscard || next.isNone || next.value.team === view.me.team) {
+        return false;
+    }
+    const theirZone = view.teams[next.value.team]!.zone;
+    // Lookups, not safeParse(), as in discardRank().
+    const remedy = Option.fromNullable(remedyCardSchema.options.find((c) => c === card));
+    const hazard = Option.fromNullable(hazardCardSchema.options.find((c) => c === card));
+    const distance = Option.fromNullable(distanceCardSchema.options.find((c) => c === card));
+    return remedy.match((r) => playRemedy(theirZone, r).succeeded, () => false) ||
+        hazard.match(
+            (h) => canAttack(view.teams[view.me.team]!.zone, h).succeeded,
+            () => false
+        ) ||
+        distance.match(
+            (d) => playDistance(theirZone, d, view.trip.distance).succeeded &&
+                zoneMiles(theirZone) + distanceMiles(d) === view.trip.distance,
+            () => false
+        );
+}
+
+
 // Whether the top discard is a card the robot's team can play now: a remedy
 // its zone accepts (a Roll included) or a safety it has not played.
 function wantsDiscardTop(view: PlayerView): boolean {
@@ -127,6 +175,17 @@ function wantsDiscardTop(view: PlayerView): boolean {
  * a distance card that can never be played again; a duplicate; any other
  * card, the lowest-value first (distance cards by miles, with remedies ranked
  * between the 100 and the 200); and a safety only when nothing else is left.
+ *
+ * With drawFromDiscard on, the card discarded becomes the top discard, which
+ * the next player (always on another team in a normal layout; seats without
+ * cards are skipped) may take and play in the same turn.  So a card that
+ * player's team could use at once is exposed: a remedy (a Roll included) its
+ * zone accepts, a hazard that could hit the robot's own team, or a distance
+ * card that completes its trip.  An exposed card is discarded after every
+ * unexposed card in the order above, up to a 100 (so ahead of a 200 or a
+ * safety, which the robot keeps).  Ties go to the order above, then to `rand`.
+ * Classic and replenish-only games, and a discard whose next player is a
+ * teammate, ignore exposure.  A Coup Fourre needs no rule: it is no discard.
  * @param view - What the robot sees
  * @param rand - Returns a number in [0, 1); breaks ties between equally good
  * plays (default `getRandom`); a fixed `rand` makes the choice deterministic.
@@ -194,7 +253,10 @@ export function chooseCommand(
     }
 
     const discards = ofType("Discard");
-    const ranks = discards.map((d) => discardRank(d.card, view, legal));
+    const ranks = discards.map((d) => {
+        const own = discardRank(d.card, view, legal);
+        return (isExposed(d.card, view) ? Math.max(own, exposedRank) : own) * rankScale + own;
+    });
     const least = Math.min(...ranks);
     return pick(discards.filter((_, i) => ranks[i] === least), rand);
 }

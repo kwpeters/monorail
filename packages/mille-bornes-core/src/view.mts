@@ -5,6 +5,7 @@ import {
     type HazardCard
 } from "./card.mjs";
 import { type PlayerCommand } from "./commands.mjs";
+import { type DrawOptions } from "./drawOptions.mjs";
 import { type DrivingZone } from "./drivingZone.mjs";
 import { type GameEvent } from "./events.mjs";
 import { type Game, type RaceResult, type SeatKind } from "./game.mjs";
@@ -68,9 +69,11 @@ export type ViewPhase =
  * scores they make up the score sheet.
  */
 export interface PlayerView {
-    readonly gameId:     GameId;
-    readonly raceNumber: number;
-    readonly length:     GameLength;
+    readonly gameId:      GameId;
+    readonly raceNumber:  number;
+    readonly length:      GameLength;
+    /** The draw options in force (public: they are in the lobby). */
+    readonly drawOptions: DrawOptions;
     readonly me:            {
         readonly id:   PlayerId;
         readonly name: PlayerName;
@@ -142,11 +145,12 @@ export function viewFor(g: Game, player: PlayerId): Result<PlayerView, Rejection
     }
     const me = found.value;
     return new SucceededResult({
-        gameId:     g.config.id,
-        raceNumber: g.raceNumber,
-        length:     g.config.length,
-        me:         { id: me.seat.id, name: me.seat.name, team: me.team, hand: me.hand },
-        seats:      g.players.map((p) => ({
+        gameId:      g.config.id,
+        raceNumber:  g.raceNumber,
+        length:      g.config.length,
+        drawOptions: g.config.drawOptions,
+        me:          { id: me.seat.id, name: me.seat.name, team: me.team, hand: me.hand },
+        seats:       g.players.map((p) => ({
             id:       p.seat.id,
             name:     p.seat.name,
             team:     p.team,
