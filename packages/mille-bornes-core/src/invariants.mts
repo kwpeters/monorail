@@ -11,9 +11,8 @@ import { EXTENSION_MILES, tripDistance, variantForSeatCount, type RaceVariant } 
 
 /**
  * Lists every physical card in a game: hands, draw pile, discard pile, the
- * out-of-play pile, each
- * zone's distance cards, safeties, blocking hazard and speed limit, and a
- * hazard in flight.
+ * out-of-play pile, each zone's distance cards, safeties, blocking hazard and
+ * speed limit, and a hazard in flight.
  * @param g - The game
  * @returns The cards, in no particular order
  */
@@ -336,8 +335,8 @@ const checkZones: Check = (g) => {
  * phase and Extension state make sense (a hazard in flight can land, and no
  * team is at the trip distance while the race is on), hands are not too big,
  * zones are legal, the cards are exactly the variant's deck, and only
- * replenishing games have cards out of play.  Never
- * throws, so it is safe on decoded (untrusted) games.
+ * replenishing games have cards out of play.  Never throws, so it is safe on
+ * decoded (untrusted) games.
  * @param g - The game
  * @returns A successful result, or a failed result describing the first
  * problem found

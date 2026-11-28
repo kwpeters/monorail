@@ -769,7 +769,10 @@ describe("engine", () => {
 
 
             it("sends the hazard a safety cancels out of play, keeping the safety", () => {
-                annPlays([Card.drivingAce], accidentZone, { type: "PlaySafety", card: Card.drivingAce }, [Card.accident]);
+                annPlays(
+                    [Card.drivingAce], accidentZone, { type: "PlaySafety", card: Card.drivingAce },
+                    [Card.accident]
+                );
             });
 
 

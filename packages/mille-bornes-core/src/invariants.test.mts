@@ -1,7 +1,7 @@
 import { Card } from "./card.mjs";
 import { createDeck } from "./deck.mjs";
-import { newZone, type DrivingZone } from "./drivingZone.mjs";
 import { classicDrawOptions, defaultDrawOptions } from "./drawOptions.mjs";
+import { newZone, type DrivingZone } from "./drivingZone.mjs";
 import { createGame } from "./engine.mjs";
 import { type Game, type GameConfig } from "./game.mjs";
 import { PlayerId, type TeamIndex } from "./ids.mjs";
@@ -136,7 +136,8 @@ describe("invariants", () => {
 
             it("fails on a reshuffle count that is too big or not whole", () => {
                 for (const reshuffles of [3, 1.5, -1, Number.NaN]) {
-                    expect(failure({ ...clearedGame(), reshuffles })).withContext(String(reshuffles)).toContain("reshuffle");
+                    expect(failure({ ...clearedGame(), reshuffles })).withContext(String(reshuffles))
+                    .toContain("reshuffle");
                 }
             });
 
