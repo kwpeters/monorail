@@ -265,7 +265,8 @@ describe("isDeadPosition()", () => {
             };
             expect(isDeadPosition(classic([]))).toBeTrue();
             expect(isDeadPosition(classic([Card.dist75]))).toBeFalse();
-            // Not so with the replenish option on: the draw pile is in circulation.
+            // Not so with the replenish option on: the draw pile is in
+            // circulation.
             expect(isDeadPosition(deadGame({ drawPile: [Card.dist75] }))).toBeTrue();
         });
 

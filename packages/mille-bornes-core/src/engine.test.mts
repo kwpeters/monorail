@@ -17,7 +17,7 @@ import {
     buildGame, deckFor, deepFreeze, oneOnOne, seatFor, threeByTwo, threeSolo, twoByTwo, unlandableHazard,
     withDrawOptions, type GameParts
 } from "./testHelpers.mjs";
-import { eventsFor } from "./view.mjs";
+import { eventsFor, legalPlays, viewFor } from "./view.mjs";
 
 
 const configs: ReadonlyArray<[number, () => GameConfig, DeckKind, number]> = [
@@ -956,7 +956,8 @@ describe("engine", () => {
             it("starts every race with nothing out of play and no reshuffles", () => {
                 const g = annWinsRace({ config: replenishing.two });
                 const cleared = { ...g, outOfPlay: [Card.roll], reshuffles: 1 };
-                // Not a legal snapshot, but the next deal must reset it all the same.
+                // Not a legal snapshot, but the next deal must reset it all the
+                // same.
                 const next = applySystemCommand(cleared, startRace(createDeck("Reduced"))).throwIfFailed().game;
                 expect(next.outOfPlay).toEqual([]);
                 expect(next.reshuffles).toBe(0);
@@ -964,7 +965,8 @@ describe("engine", () => {
 
 
             it("ends the race with cause NoPlays at the turn start that finds nothing playable", () => {
-                // Ann drives the last 25 to 975; the draw pile still holds a card.
+                // Ann drives the last 25 to 975; the draw pile still holds a
+                // card.
                 const g = nothingToPlay(replenishing.four, 4, [Card.dist25, Card.dist75], {
                     drawPile: [Card.dist50],
                 });
@@ -981,8 +983,9 @@ describe("engine", () => {
 
 
             it("goes on after a draw of the last card while a discard can still be played", () => {
-                // Bob draws the last card; nobody holds a playable card, but the
-                // 25 and the 50s on the discard pile can still take team 0 home.
+                // Bob draws the last card (a 50); nobody holds a playable
+                // card, but the 25 and the seven unplaced 50s on the discard
+                // pile can still take team 0 home.
                 const g = nothingToPlay(replenishing.four, 4, [Card.dist75, Card.gasoline], {
                     drawPile:    [Card.dist50],
                     discardPile: [Card.dist25],
@@ -2071,6 +2074,27 @@ describe("engine", () => {
                 extensionCaller: null,
                 cause:           "NoPlays",
             });
+        });
+
+
+        it("at the cap with no hand able to play but a card on the discard pile able to, the cause is DeckRanOut, not NoPlays", () => {
+            // Team 0 is at 950: no hand holds a 25 or a 50, but the unplaced
+            // 25 and 50s on the discard pile can still take it home.
+            const g = nothingToPlay(
+                drawing.four, 4, [Card.gasoline, Card.dist75], { reshuffles: 2 }
+            );
+            expect(g.discardPile).toContain(Card.dist25);
+            expect(g.discardPile).toContain(Card.dist50);
+            for (const { seat } of g.players) {
+                const turn: Game = { ...g, phase: { kind: "Turn", player: seat.id } };
+                const plays = legalPlays(viewFor(turn, seat.id).throwIfFailed());
+                expect(plays.every((c) => c.type === "Discard")).withContext(seat.name).toBeTrue();
+            }
+            const { game, events } = play(g, ann, { type: "Discard", card: Card.gasoline });
+            expect(game.drawPile).toEqual([]);
+            expect(events.map((e) => e.type)).toEqual(["CardDiscarded", "RaceEnded"]);
+            const outcome = resultOf(game).outcome;
+            expect(outcome.kind === "Exhausted" && outcome.cause).toBe("DeckRanOut");
         });
 
 
