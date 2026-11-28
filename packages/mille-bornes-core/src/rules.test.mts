@@ -204,7 +204,8 @@ describe("rules", () => {
 
         it("refuses DrawFromDiscard on an empty discard pile", () => {
             const ctx = { ...annsContext(annDrawing), discardEmpty: true };
-            expect(refusal(ctx, { type: "DrawFromDiscard" })).toEqual({ reason: "DiscardPileEmpty" });
+            expect(refusal(ctx, { type: "DrawFromDiscard" }))
+            .toEqual({ reason: "DiscardPileEmpty" });
             expect(checkCommand(ctx, { type: "Draw" }).succeeded).toBeTrue();
         });
 

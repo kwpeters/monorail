@@ -482,8 +482,10 @@ describe("view", () => {
             const g = annDrawing();
             expect(candidateCommands(view(g, ann.id)).slice(0, 2))
             .toEqual([{ type: "Draw" }, { type: "DrawFromDiscard" }]);
-            expect(candidateCommands(view(g, bob.id)))
-            .toEqual([{ type: "Drive", card: Card.dist25 }, { type: "Discard", card: Card.dist25 }]);
+            expect(candidateCommands(view(g, bob.id))).toEqual([
+                { type: "Drive", card: Card.dist25 },
+                { type: "Discard", card: Card.dist25 },
+            ]);
         });
 
     });

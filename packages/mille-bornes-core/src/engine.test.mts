@@ -118,7 +118,7 @@ const replenishing = {
 };
 
 
-/** A config that allows drawing from the discard pile, so turns start with a draw step. */
+/** Allows drawing from the discard pile, so turns start with a draw step. */
 const drawing = {
     four: withDrawOptions(twoByTwo(), { replenish: true, drawFromDiscard: true }),
 };
@@ -865,7 +865,7 @@ describe("engine", () => {
             const drawFromDiscard: PlayerCommand = { type: "DrawFromDiscard" };
 
 
-            /** Ann discards a 25 in a game that allows drawing from the discard pile. */
+            /** Ann discards a 25 in a game with draw steps. */
             function annDiscards(parts: Partial<GameParts> = {}): Applied {
                 const g = gameWhereAnnHolds(annHand, { config: drawing.four, ...parts });
                 return play(g, ann, { type: "Discard", card: Card.dist25 });
@@ -901,7 +901,8 @@ describe("engine", () => {
                     { type: "Discard", card: Card.roll },
                 ];
                 for (const cmd of others) {
-                    expect(refuse(game, bob, cmd)).withContext(cmd.type).toEqual({ reason: "MustDrawFirst" });
+                    expect(refuse(game, bob, cmd)).withContext(cmd.type)
+                    .toEqual({ reason: "MustDrawFirst" });
                 }
                 for (const by of [ann, cy, di]) {
                     for (const cmd of [draw, drawFromDiscard, discardRoll]) {
@@ -918,7 +919,8 @@ describe("engine", () => {
                 expect(game.players[1]!.hand).toEqual([...six(Card.roll), Card.dist200]);
                 expect(game.drawPile).toEqual([Card.spareTire]);
                 expect(game.phase).toEqual({ kind: "Turn", player: bob });
-                expect(eventsFor(ann, events)).toEqual([{ type: "CardDrawn", player: bob, card: null }]);
+                expect(eventsFor(ann, events))
+                .toEqual([{ type: "CardDrawn", player: bob, card: null }]);
             });
 
 
@@ -945,7 +947,8 @@ describe("engine", () => {
             it("refuses a draw after the draw", () => {
                 const { game } = play(annDiscards().game, bob, draw);
                 for (const cmd of [draw, drawFromDiscard]) {
-                    expect(refuse(game, bob, cmd)).withContext(cmd.type).toEqual({ reason: "AlreadyDrew" });
+                    expect(refuse(game, bob, cmd)).withContext(cmd.type)
+                    .toEqual({ reason: "AlreadyDrew" });
                 }
             });
 
@@ -954,7 +957,8 @@ describe("engine", () => {
                 const g = annAttacks(Card.flatTire, { config: drawing.four });
                 const answered = play(g, bob, { type: "CoupFourre", card: Card.punctureProof });
                 expect(answered.events.map((e) => e.type)).toEqual(["CoupFourrePlayed"]);
-                expect(answered.game.phase).toEqual({ kind: "Drawing", player: bob, replacement: true });
+                expect(answered.game.phase)
+                .toEqual({ kind: "Drawing", player: bob, replacement: true });
                 expect(answered.game.players[1]!.hand.length).toBe(5);
 
                 const top = answered.game.discardPile.at(-1)!;
@@ -989,14 +993,16 @@ describe("engine", () => {
                     bob,
                     { type: "CoupFourre", card: Card.punctureProof }
                 ).throwIfFailed();
-                expect(answered.events.map((e) => e.type)).toEqual(["CoupFourrePlayed", "TurnStarted"]);
+                expect(answered.events.map((e) => e.type))
+                .toEqual(["CoupFourrePlayed", "TurnStarted"]);
                 expect(answered.game.phase).toEqual({ kind: "Turn", player: bob });
             });
 
 
             it("keeps the automatic draw when only the replenish option is on", () => {
                 const { game, events } = annDiscards({ config: replenishing.four });
-                expect(events.map((e) => e.type)).toEqual(["CardDiscarded", "TurnStarted", "CardDrawn"]);
+                expect(events.map((e) => e.type))
+                .toEqual(["CardDiscarded", "TurnStarted", "CardDrawn"]);
                 expect(game.phase).toEqual({ kind: "Turn", player: bob });
                 expect(refuse(game, bob, draw)).toEqual({ reason: "AlreadyDrew" });
             });

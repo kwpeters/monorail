@@ -136,7 +136,8 @@ describe("invariants", () => {
 
             it("fails on a reshuffle count that is too big or not whole", () => {
                 for (const reshuffles of [3, 1.5, -1, Number.NaN]) {
-                    expect(failure({ ...clearedGame(), reshuffles })).withContext(String(reshuffles))
+                    expect(failure({ ...clearedGame(), reshuffles }))
+                    .withContext(String(reshuffles))
                     .toContain("reshuffle");
                 }
             });
@@ -166,7 +167,7 @@ describe("invariants", () => {
                     phase: { kind: "Turn", player: bob },
                 });
                 const ann = game.players[0]!;
-                // Ann's cards come off the discard pile, so the deck stays whole.
+                // Ann's cards come off the discard pile; the deck stays whole.
                 const discardPile = [...game.discardPile];
                 for (const card of hand) {
                     discardPile.splice(discardPile.indexOf(card), 1);
@@ -182,7 +183,8 @@ describe("invariants", () => {
 
             it("passes with a hand of 1 to 6 cards", () => {
                 for (const n of [1, 6]) {
-                    expect(checkInvariants(drawStep(six.slice(0, n))).succeeded).withContext(String(n))
+                    expect(checkInvariants(drawStep(six.slice(0, n))).succeeded)
+                    .withContext(String(n))
                     .toBeTrue();
                 }
             });
@@ -214,9 +216,10 @@ describe("invariants", () => {
 
             it("fails on a draw step naming an unknown player", () => {
                 const g = drawStep(six);
-                const zed = PlayerId.tryCreate("00000000-0000-4000-8000-00000000ffff").throwIfFailed();
-                expect(failure({ ...g, phase: { kind: "Drawing", player: zed, replacement: false } }))
-                .toContain("unknown player");
+                const zed = PlayerId.tryCreate("00000000-0000-4000-8000-00000000ffff")
+                .throwIfFailed();
+                const phase = { kind: "Drawing", player: zed, replacement: false } as const;
+                expect(failure({ ...g, phase })).toContain("unknown player");
             });
 
         });
