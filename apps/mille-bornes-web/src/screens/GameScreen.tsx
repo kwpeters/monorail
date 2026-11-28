@@ -4,7 +4,7 @@ import type { PlayerCommand } from "@repo/mille-bornes-core/commands";
 import type { TeamIndex } from "@repo/mille-bornes-core/ids";
 import { legalPlays, type PlayerView } from "@repo/mille-bornes-core/view";
 import type { Screen } from "@repo/mille-bornes-game-server/screens";
-import { useLayoutEffect, useRef, type ReactElement } from "react";
+import { useEffect, useLayoutEffect, useRef, type ReactElement } from "react";
 import type { Api } from "../api/client.mjs";
 import { voidWire } from "../api/outcomes.mjs";
 import { prefersReducedMotion, useFlyingCards } from "../animation/FlyingCard.js";
@@ -88,6 +88,21 @@ function barView(live: PlayerView, shown: PlayerView): PlayerView {
 }
 
 
+// Scrolls the page down until none of the elements that match is under the
+// hand.  Instant, so it is the same under reduced motion.
+function uncover(root: HTMLElement | null, selector: string): void {
+    const handBox = root?.querySelector(".hand")?.getBoundingClientRect();
+    if (root === null || handBox === undefined) {
+        return;
+    }
+    const targets = [...root.querySelectorAll(selector)].map((t) => t.getBoundingClientRect());
+    const by = scrollToUncover(targets, handBox);
+    if (by > 0) {
+        window.scrollBy({ top: by, behavior: "instant" });
+    }
+}
+
+
 /**
  * The game table: the message bar with the menu button (mute, and End game
  * for the organizer), one row per team, the last move, the
@@ -147,23 +162,30 @@ export function GameScreen(props: GameScreenProps): ReactElement {
 
     // On a short screen the hand stays at the bottom and the table scrolls
     // under it, so a picked-up card's targets (Discard, a lane) could be
-    // under it.  The scroll is instant, so it is the same under reduced
-    // motion.
+    // under it.  The same goes for the piles when the viewer must draw: once
+    // per draw step (a Coup Fourre gives two in a row), not on every render,
+    // so the player can still scroll.
     const tableRef = useRef<HTMLElement>(null);
     const pickedIndex = selection.kind === "Card" ? selection.index : -1;
     useLayoutEffect(() => {
-        const root = tableRef.current;
-        const handBox = root?.querySelector(".hand")?.getBoundingClientRect();
-        if (pickedIndex < 0 || root === null || handBox === undefined) {
-            return;
-        }
-        const targets = [...root.querySelectorAll(".pile-target, .lane-target")]
-        .map((t) => t.getBoundingClientRect());
-        const by = scrollToUncover(targets, handBox);
-        if (by > 0) {
-            window.scrollBy({ top: by, behavior: "instant" });
+        if (pickedIndex >= 0) {
+            uncover(tableRef.current, ".pile-target, .lane-target");
         }
     }, [pickedIndex]);
+    const drawPhase = view.phase.kind === "Drawing" && view.phase.player === view.me.id ?
+        view.phase :
+        undefined;
+    const drawStep = drawPhase !== undefined;
+    // Undefined outside the viewer's draw step; the replacement draw and the
+    // draw that follows it are two moments.
+    const drawMoment = drawPhase?.replacement;
+    // Not a layout effect: when the game starts, the app's own layout effect
+    // scrolls the new screen to the top after this component's (see App).
+    useEffect(() => {
+        if (drawMoment !== undefined) {
+            uncover(tableRef.current, ".pile.tappable");
+        }
+    }, [drawMoment]);
 
     // The card's flight leaves from where it was tapped: its box is read now,
     // before the screen that answers the play takes the card from the hand.
@@ -224,8 +246,7 @@ export function GameScreen(props: GameScreenProps): ReactElement {
     const discard = picked.bind((t) => t.discard.mapSome(sender));
     // The draw step's piles follow the live view: the viewer can draw as soon
     // as it says so, whatever the table is still showing.
-    const drawStep = view.phase.kind === "Drawing" && view.phase.player === view.me.id;
-    const legal = legalPlays(view);
+    const legal = drawStep ? legalPlays(view) : [];
     const drawer = (type: "Draw" | "DrawFromDiscard"): Option<() => void> => {
         return legal.some((c) => c.type === type) ?
             new SomeOption(sender({ type })) :

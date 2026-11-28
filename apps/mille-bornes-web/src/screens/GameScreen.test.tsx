@@ -769,6 +769,74 @@ describe("GameScreen", () => {
         });
 
 
+        describe("on a short screen", () => {
+
+            // jsdom has no layout: the hand covers the bottom of a 568 px
+            // screen, and the piles sit under it.
+            const box = (top: number, bottom: number): DOMRect => ({
+                top,
+                bottom,
+                left:   0,
+                right:  0,
+                x:      0,
+                y:      top,
+                width:  0,
+                height: bottom - top,
+                toJSON: () => ({})
+            });
+            const by = 480 + 8 - 330;
+            let scrollBy: ReturnType<typeof vi.spyOn>;
+
+
+            beforeEach(() => {
+                vi.spyOn(Element.prototype, "getBoundingClientRect")
+                .mockImplementation(function rectOf(this: Element) {
+                    return this.classList.contains("hand") ? box(330, 552) :
+                        this.classList.contains("tappable") ? box(436, 480) : box(0, 0);
+                });
+                scrollBy = vi.spyOn(window, "scrollBy").mockImplementation(() => undefined);
+            });
+
+
+            afterEach(() => {
+                vi.restoreAllMocks();
+            });
+
+
+            it("scrolls the piles out from under the hand when the draw step starts", () => {
+                show(playingScreen(drawing()));
+                expect(scrollBy).toHaveBeenCalledExactlyOnceWith({ top: by, behavior: "instant" });
+            });
+
+
+            it("scrolls once for the draw step, not again as the screen is sent again", () => {
+                const { again } = show(playingScreen(drawing()));
+                again(playingScreen(drawing()));
+                again(playingScreen({ ...drawing(), drawPileCount: 5 }));
+                expect(scrollBy).toHaveBeenCalledOnce();
+            });
+
+
+            it("scrolls for the replacement draw and again for the draw after it", () => {
+                const { again } = show(playingScreen(drawing({ replacement: true })));
+                expect(scrollBy).toHaveBeenCalledTimes(1);
+                again(playingScreen(drawing()));
+                expect(scrollBy).toHaveBeenCalledTimes(2);
+            });
+
+
+            it("does not scroll when someone else draws", () => {
+                const view = viewOf(midRace, "Ann");
+                const { again } = show(
+                    playingScreen(withDrawStep(view, { player: idOf(view, "Bob") }))
+                );
+                again(playingScreen(view));
+                expect(scrollBy).not.toHaveBeenCalled();
+            });
+
+        });
+
+
         it("has no pile buttons when someone else draws", () => {
             const view = viewOf(midRace, "Ann");
             show(playingScreen(withDrawStep(view, { player: idOf(view, "Bob"), discardTop: "Roll" })));
