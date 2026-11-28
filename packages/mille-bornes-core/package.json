@@ -33,6 +33,10 @@
             "types": "./src/deck.mts",
             "default": "./dist/deck.mjs"
         },
+        "./drawOptions": {
+            "types": "./src/drawOptions.mts",
+            "default": "./dist/drawOptions.mjs"
+        },
         "./driver": {
             "types": "./src/driver.mts",
             "default": "./dist/driver.mjs"

@@ -42,7 +42,8 @@ export type Rejection =
     | { reason: "NotOrganizer" }
     | { reason: "NoSuchSeat" }
     | { reason: "SeatAlreadyJoined" }
-    | { reason: "OrganizerCannotLeave" };
+    | { reason: "OrganizerCannotLeave" }
+    | { reason: "DrawFromDiscardNeedsReplenish" };
 
 
 function formatMiles(miles: Miles): string {
@@ -136,5 +137,7 @@ export function describeRejection(r: Rejection): string {
             return "You have already joined this game.";
         case "OrganizerCannotLeave":
             return "You started this game, so you can't leave it.";
+        case "DrawFromDiscardNeedsReplenish":
+            return "Drawing from the discard pile needs the discard pile to replenish the draw pile.";
     }
 }

@@ -1,5 +1,7 @@
 import { seatOrder, validateGameConfig, type GameConfig, type Seat } from "./game.mjs";
-import { oneOnOne, seatFor, threeByTwo, threeSolo, twoByTwo } from "./testHelpers.mjs";
+import {
+    oneOnOne, seatFor, threeByTwo, threeSolo, twoByTwo, withDrawOptions
+} from "./testHelpers.mjs";
 
 
 function withTeams(teams: ReadonlyArray<ReadonlyArray<string>>): GameConfig {
@@ -54,6 +56,19 @@ describe("game", () => {
             const config = oneOnOne();
             const robots = { ...config, teams: config.teams.map((team) => team.map((s) => ({ ...s, kind: "Robot" as const }))) };
             expect(validateGameConfig(robots).throwIfSucceeded()).toContain("human");
+        });
+
+
+        it("rejects drawing from the discard pile without replenishing", () => {
+            const bad = withDrawOptions(twoByTwo(), { replenish: false, drawFromDiscard: true });
+            expect(validateGameConfig(bad).throwIfSucceeded())
+            .toBe("Drawing from the discard pile needs the discard pile to replenish the draw pile.");
+        });
+
+
+        it("accepts both options on", () => {
+            const config = withDrawOptions(twoByTwo(), { replenish: true, drawFromDiscard: true });
+            expect(validateGameConfig(config).throwIfFailed()).toEqual(config);
         });
 
     });

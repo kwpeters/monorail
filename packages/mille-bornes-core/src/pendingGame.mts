@@ -2,6 +2,7 @@ import { Option } from "@repo/depot/option";
 import { FailedResult, SucceededResult, type Result } from "@repo/depot/result";
 import { type Applied } from "./commands.mjs";
 import { ShuffledDeck } from "./deck.mjs";
+import { type DrawOptions } from "./drawOptions.mjs";
 import { createGame } from "./engine.mjs";
 import { gameLengthSchema, seatSchema, validateGameConfig, type GameConfig, type Seat } from "./game.mjs";
 import { type GameId, type PlayerId } from "./ids.mjs";
@@ -20,10 +21,11 @@ const maxSeats = 6;
  * `teamLayout()`).
  */
 export interface PendingGame {
-    readonly id:        GameId;
-    readonly organizer: PlayerId;
-    readonly length:    GameLength;
-    readonly seats:     ReadonlyArray<Seat>;
+    readonly id:          GameId;
+    readonly organizer:   PlayerId;
+    readonly length:      GameLength;
+    readonly drawOptions: DrawOptions;
+    readonly seats:       ReadonlyArray<Seat>;
 }
 
 
@@ -44,10 +46,17 @@ export type PendingCommand =
  * length.
  * @param id - The game's id
  * @param organizer - The organizer's seat; always seated as a human
+ * @param drawOptions - The draw options to start with
  * @returns The pending game
  */
-export function createPending(id: GameId, organizer: Seat): PendingGame {
-    return { id, organizer: organizer.id, length: "Quick", seats: [copySeat(organizer, "Human")] };
+export function createPending(id: GameId, organizer: Seat, drawOptions: DrawOptions): PendingGame {
+    return {
+        id,
+        organizer: organizer.id,
+        length:    "Quick",
+        drawOptions,
+        seats:     [copySeat(organizer, "Human")]
+    };
 }
 
 
@@ -190,7 +199,7 @@ export function teamLayout(p: PendingGame): Result<ReadonlyArray<ReadonlyArray<S
  */
 export function readiness(p: PendingGame): Result<GameConfig, Rejection> {
     return teamLayout(p)
-    .mapSuccess((teams): GameConfig => ({ id: p.id, length: p.length, teams }))
+    .mapSuccess((teams): GameConfig => ({ id: p.id, length: p.length, teams, drawOptions: p.drawOptions }))
     .bind((config) => {
         // A pending game decoded from storage may not be one `applyPendingCommand`
         // could have built.

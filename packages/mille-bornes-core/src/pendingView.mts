@@ -1,4 +1,5 @@
 import { Option } from "@repo/depot/option";
+import { type DrawOptions } from "./drawOptions.mjs";
 import { type SeatKind } from "./game.mjs";
 import { type GameId, type PlayerId, type TeamIndex } from "./ids.mjs";
 import { readiness, teamLayout, type PendingGame } from "./pendingGame.mjs";
@@ -27,6 +28,7 @@ export interface PendingSeatView {
 export interface PendingView {
     readonly id:          GameId;
     readonly length:      GameLength;
+    readonly drawOptions: DrawOptions;
     readonly isOrganizer: boolean;
     readonly seats:       ReadonlyArray<PendingSeatView>;
     /** Whether the game can start, and if not, why in plain English. */
@@ -38,6 +40,7 @@ export interface PendingView {
 export interface PendingSummary {
     readonly id:            GameId;
     readonly length:        GameLength;
+    readonly drawOptions:   DrawOptions;
     readonly organizerName: PlayerName;
     readonly seatNames:     ReadonlyArray<PlayerName>;
     readonly isFull:        boolean;
@@ -56,10 +59,11 @@ export function pendingViewFor(p: PendingGame, viewer: PlayerId): PendingView {
     const teams = teamLayout(p);
     const ready = readiness(p);
     return {
-        id:     p.id,
-        length: p.length,
+        id:          p.id,
+        length:      p.length,
+        drawOptions: p.drawOptions,
         isOrganizer,
-        seats:  p.seats.map((seat) => ({
+        seats:       p.seats.map((seat) => ({
             id:          seat.id,
             name:        seat.name,
             team:        teams.succeeded ? teamIndexOf(teams.value, seat.id).toNullable(null) : null,
@@ -93,6 +97,7 @@ export function pendingSummary(p: PendingGame): PendingSummary {
     return {
         id:            p.id,
         length:        p.length,
+        drawOptions:   p.drawOptions,
         organizerName: organizer,
         seatNames:     p.seats.map((s) => s.name),
         isFull:        p.seats.length >= maxSeats

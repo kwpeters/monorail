@@ -1,5 +1,6 @@
 import { type Applied } from "./commands.mjs";
 import { createDeck } from "./deck.mjs";
+import { classicDrawOptions, defaultDrawOptions } from "./drawOptions.mjs";
 import { createGame } from "./engine.mjs";
 import { validateGameConfig, type Seat } from "./game.mjs";
 import { GameId, PlayerId } from "./ids.mjs";
@@ -22,7 +23,7 @@ const robot = seatFor("Robo", "Robot");
 function build(organizer: Seat, joiners: ReadonlyArray<Seat>): PendingGame {
     return joiners.reduce(
         (p, seat) => applyPendingCommand(p, seat.id, { type: "AddHuman", seat }).throwIfFailed(),
-        createPending(gameId, organizer)
+        createPending(gameId, organizer, classicDrawOptions)
     );
 }
 
@@ -47,19 +48,25 @@ describe("pendingGame", () => {
     describe("createPending()", () => {
 
         it("starts with the organizer alone and the Quick length", () => {
-            const p = createPending(gameId, a);
-            expect(p).toEqual({ id: gameId, organizer: a.id, length: "Quick", seats: [a] });
+            const p = createPending(gameId, a, classicDrawOptions);
+            expect(p).toEqual({ id: gameId, organizer: a.id, length: "Quick", drawOptions: classicDrawOptions, seats: [a] });
+        });
+
+
+        it("stores the draw options it is given", () => {
+            const p = createPending(gameId, a, defaultDrawOptions);
+            expect(p.drawOptions).toEqual(defaultDrawOptions);
         });
 
 
         it("seats the organizer as a human", () => {
-            expect(createPending(gameId, robot).seats[0]!.kind).toBe("Human");
+            expect(createPending(gameId, robot, classicDrawOptions).seats[0]!.kind).toBe("Human");
         });
 
 
         it("stores a copy of the organizer's seat without extra properties", () => {
             const input = { ...a, secret: "x" };
-            const p = createPending(gameId, input);
+            const p = createPending(gameId, input, classicDrawOptions);
             expect(JSON.stringify(p)).not.toContain("secret");
             expect(p.seats[0]).not.toBe(input);
         });
@@ -83,7 +90,7 @@ describe("pendingGame", () => {
 
 
             it("is allowed only for oneself", () => {
-                const p = createPending(gameId, a);
+                const p = createPending(gameId, a, classicDrawOptions);
                 expect(rejectionOf(p, a.id, { type: "AddHuman", seat: b })).toEqual({ reason: "NotOrganizer" });
                 expect(rejectionOf(p, b.id, { type: "AddHuman", seat: c })).toEqual({ reason: "NotOrganizer" });
             });
@@ -108,7 +115,7 @@ describe("pendingGame", () => {
 
 
             it("refuses a name taken by a robot", () => {
-                const p = withRobot(createPending(gameId, a));
+                const p = withRobot(createPending(gameId, a, classicDrawOptions));
                 const seat: Seat = { ...b, name: PlayerName.tryCreate("ROBO").throwIfFailed() };
                 expect(rejectionOf(p, seat.id, { type: "AddHuman", seat }))
                 .toEqual({ reason: "NameTaken", name: seat.name });
@@ -123,14 +130,14 @@ describe("pendingGame", () => {
 
 
             it("refuses a robot seat as malformed", () => {
-                const p = createPending(gameId, a);
+                const p = createPending(gameId, a, classicDrawOptions);
                 expect(rejectionOf(p, robot.id, { type: "AddHuman", seat: robot }))
                 .toEqual({ reason: "MalformedCommand" });
             });
 
 
             it("refuses a seat whose name or id could not have been made by PlayerName or PlayerId", () => {
-                const p = createPending(gameId, a);
+                const p = createPending(gameId, a, classicDrawOptions);
                 const badSeats: ReadonlyArray<[string, unknown]> = [
                     ["empty name", { ...c, name: "" }],
                     ["21 code points", { ...c, name: "x".repeat(21) }],
@@ -154,7 +161,7 @@ describe("pendingGame", () => {
 
             it("stores a copy of the seat without extra properties", () => {
                 const input = { ...b, secret: "x" };
-                const p = applyPendingCommand(createPending(gameId, a), b.id, { type: "AddHuman", seat: input })
+                const p = applyPendingCommand(createPending(gameId, a, classicDrawOptions), b.id, { type: "AddHuman", seat: input })
                 .throwIfFailed();
                 expect(p.seats[1]).toEqual(b);
                 expect(JSON.stringify(p)).not.toContain("secret");
@@ -181,7 +188,7 @@ describe("pendingGame", () => {
 
 
             it("refuses a human seat as malformed", () => {
-                const p = createPending(gameId, a);
+                const p = createPending(gameId, a, classicDrawOptions);
                 expect(rejectionOf(p, a.id, { type: "AddRobot", seat: b })).toEqual({ reason: "MalformedCommand" });
             });
 
@@ -274,7 +281,7 @@ describe("pendingGame", () => {
         describe("SetLength", () => {
 
             it("lets the organizer choose the length", () => {
-                const p = applyPendingCommand(createPending(gameId, a), a.id, { type: "SetLength", length: "Full" })
+                const p = applyPendingCommand(createPending(gameId, a, classicDrawOptions), a.id, { type: "SetLength", length: "Full" })
                 .throwIfFailed();
                 expect(p.length).toBe("Full");
             });
@@ -287,7 +294,7 @@ describe("pendingGame", () => {
 
 
             it("refuses an unknown length as malformed", () => {
-                const p = createPending(gameId, a);
+                const p = createPending(gameId, a, classicDrawOptions);
                 const cmd = { type: "SetLength", length: "Endless" } as unknown as PendingCommand;
                 expect(rejectionOf(p, a.id, cmd)).toEqual({ reason: "MalformedCommand" });
             });
@@ -296,7 +303,7 @@ describe("pendingGame", () => {
 
 
         it("refuses an unknown or incomplete command as malformed without throwing", () => {
-            const p = createPending(gameId, a);
+            const p = createPending(gameId, a, classicDrawOptions);
             const hostile = [
                 { type: "Explode" }, null, 42, {}, { type: "AddHuman" }, { type: "AddRobot", seat: 7 },
                 { type: "RemoveSeat" }, { type: "SwapSeats", a: b.id }, { type: "SetLength" },
@@ -353,14 +360,29 @@ describe("pendingGame", () => {
     describe("readiness()", () => {
 
         it("fails for the organizer alone, with advice to add a robot", () => {
-            const rejection = readiness(createPending(gameId, a)).throwIfSucceeded();
+            const rejection = readiness(createPending(gameId, a, classicDrawOptions)).throwIfSucceeded();
             expect(rejection).toEqual({ reason: "UnsupportedPlayerCount", count: 1 });
         });
 
 
         it("succeeds with 2 teams of 1 once a robot is added", () => {
-            const config = readiness(withRobot(createPending(gameId, a))).throwIfFailed();
+            const config = readiness(withRobot(createPending(gameId, a, classicDrawOptions))).throwIfFailed();
             expect(config.teams.map((team) => team.length)).toEqual([1, 1]);
+        });
+
+
+        it("copies the draw options into the config", () => {
+            const p = withRobot(createPending(gameId, a, defaultDrawOptions));
+            expect(readiness(p).throwIfFailed().drawOptions).toEqual(defaultDrawOptions);
+        });
+
+
+        it("fails for a hand-built pending game with the invalid draw option link", () => {
+            const p: PendingGame = {
+                ...withRobot(createPending(gameId, a, classicDrawOptions)),
+                drawOptions: { replenish: false, drawFromDiscard: true }
+            };
+            expect(readiness(p).succeeded).toBeFalse();
         });
 
 
@@ -372,9 +394,9 @@ describe("pendingGame", () => {
 
         it("fails with something other than WrongDeck for a hand-built pending game that cannot be played", () => {
             const twin: Seat = { ...b, id: PlayerId.create(), name: a.name };
-            const duplicateNames: PendingGame = { ...createPending(gameId, a), seats: [a, twin] };
+            const duplicateNames: PendingGame = { ...createPending(gameId, a, classicDrawOptions), seats: [a, twin] };
             const noHuman: PendingGame = {
-                ...createPending(gameId, a),
+                ...createPending(gameId, a, classicDrawOptions),
                 seats: [{ ...a, kind: "Robot" }, { ...b, kind: "Robot" }],
             };
             for (const p of [duplicateNames, noHuman]) {
@@ -409,7 +431,7 @@ describe("pendingGame", () => {
 
 
         it("is refused with the seat count when the game is not ready", () => {
-            expect(beginGame(createPending(gameId, a), a.id, createDeck("Reduced")).throwIfSucceeded())
+            expect(beginGame(createPending(gameId, a, classicDrawOptions), a.id, createDeck("Reduced")).throwIfSucceeded())
             .toEqual({ reason: "UnsupportedPlayerCount", count: 1 });
         });
 

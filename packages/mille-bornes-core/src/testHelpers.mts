@@ -1,6 +1,7 @@
 import { FailedResult, SucceededResult, type Result } from "@repo/depot/result";
 import { Card, cardSchema } from "./card.mjs";
 import { cardCounts, type DeckKind, type ShuffledDeck } from "./deck.mjs";
+import { classicDrawOptions, type DrawOptions } from "./drawOptions.mjs";
 import { newZone, zoneMiles, type DrivingZone } from "./drivingZone.mjs";
 import { applyPlayerCommand } from "./engine.mjs";
 import {
@@ -96,10 +97,22 @@ export function seatFor(name: string, kind: SeatKind = "Human"): Seat {
 
 function fullGameOf(teams: ReadonlyArray<ReadonlyArray<string>>): GameConfig {
     return {
-        id:     GameId.tryCreate("00000000-0000-4000-8000-000000000000").throwIfFailed(),
-        length: "Full",
-        teams:  teams.map((team) => team.map((name) => seatFor(name))),
+        id:          GameId.tryCreate("00000000-0000-4000-8000-000000000000").throwIfFailed(),
+        length:      "Full",
+        teams:       teams.map((team) => team.map((name) => seatFor(name))),
+        drawOptions: classicDrawOptions,
     };
+}
+
+
+/**
+ * Test support: changes a config's draw options.
+ * @param config - The config
+ * @param o - The draw options to use
+ * @returns The config with those options
+ */
+export function withDrawOptions(config: GameConfig, o: DrawOptions): GameConfig {
+    return { ...config, drawOptions: o };
 }
 
 

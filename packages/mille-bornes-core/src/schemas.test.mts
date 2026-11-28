@@ -1,6 +1,7 @@
 import { Card, cardSchema, type DistanceCard } from "./card.mjs";
 import { type PlayerCommand } from "./commands.mjs";
 import { createDeck, type DeckKind } from "./deck.mjs";
+import { classicDrawOptions, defaultDrawOptions } from "./drawOptions.mjs";
 import { newZone, type DrivingZone } from "./drivingZone.mjs";
 import { applyPlayerCommand, createGame } from "./engine.mjs";
 import { type Game, type GameConfig } from "./game.mjs";
@@ -274,6 +275,31 @@ describe("schemas", () => {
         });
 
 
+        it("round-trips a game with draw options on", () => {
+            const g = fresh({ ...oneOnOne(), drawOptions: defaultDrawOptions }, "Reduced");
+            expect(roundTrip(g)).toEqual(g);
+            expect(roundTrip(g).config.drawOptions).toEqual(defaultDrawOptions);
+        });
+
+
+        it("decodes a snapshot without drawOptions in classic mode", () => {
+            const g = fresh(oneOnOne(), "Reduced");
+            const { drawOptions: _dropped, ...config } = g.config;
+            const old = { ...(encodeGame(g) as Json), config };
+            expect(decodeGame(old).throwIfFailed().config.drawOptions).toEqual(classicDrawOptions);
+        });
+
+
+        it("refuses drawing from the discard pile without replenishing", () => {
+            const g = fresh(oneOnOne(), "Reduced");
+            const bad = {
+                ...(encodeGame(g) as Json),
+                config: { ...g.config, drawOptions: { replenish: false, drawFromDiscard: true } }
+            };
+            expect(decodeGame(bad).throwIfSucceeded()).toContain("needs the discard pile to replenish");
+        });
+
+
         it("round-trips mid-game states", () => {
             const offer = extensionOffer();
             const called = play(offer, ann.id, { type: "CallExtension" });
@@ -434,7 +460,7 @@ describe("schemas", () => {
                 [
                     "a 10 MB pending organizer",
                     () => decodePendingGame({
-                        ...(encodePendingGame(createPending(GameId.create(), ann)) as Json),
+                        ...(encodePendingGame(createPending(GameId.create(), ann, classicDrawOptions)) as Json),
                         organizer: "y".repeat(tenMegabytes),
                     }),
                 ],
@@ -527,19 +553,37 @@ describe("schemas", () => {
 
 
         function pendingWith(...others: ReadonlyArray<unknown>): Json {
-            const p = createPending(gameId, ann);
+            const p = createPending(gameId, ann, classicDrawOptions);
             return { ...(encodePendingGame(p) as Json), seats: [ann, ...others] };
         }
 
 
         it("round-trips a pending game", () => {
             const p: PendingGame = {
-                ...createPending(gameId, ann),
+                ...createPending(gameId, ann, classicDrawOptions),
                 length: "Short",
                 seats:  [ann, bob, seatFor("Robo", "Robot")],
             };
             const json: unknown = JSON.parse(JSON.stringify(encodePendingGame(p)));
             expect(decodePendingGame(json).throwIfFailed()).toEqual(p);
+        });
+
+
+        it("decodes JSON without drawOptions in classic mode", () => {
+            const { drawOptions: _dropped, ...old } = pendingWith(bob) as Json & { drawOptions: unknown };
+            expect(decodePendingGame(old).throwIfFailed().drawOptions).toEqual(classicDrawOptions);
+        });
+
+
+        it("round-trips draw options that are on", () => {
+            const p = createPending(gameId, ann, defaultDrawOptions);
+            expect(decodePendingGame(encodePendingGame(p)).throwIfFailed()).toEqual(p);
+        });
+
+
+        it("refuses drawing from the discard pile without replenishing", () => {
+            const bad = { ...pendingWith(), drawOptions: { replenish: false, drawFromDiscard: true } };
+            expect(decodePendingGame(bad).throwIfSucceeded()).toContain("needs the discard pile to replenish");
         });
 
 

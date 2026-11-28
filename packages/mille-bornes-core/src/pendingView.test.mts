@@ -1,3 +1,4 @@
+import { classicDrawOptions, defaultDrawOptions } from "./drawOptions.mjs";
 import { type Seat } from "./game.mjs";
 import { GameId, PlayerId, type TeamIndex } from "./ids.mjs";
 import { applyPendingCommand, createPending, type PendingGame } from "./pendingGame.mjs";
@@ -18,7 +19,7 @@ function build(...others: ReadonlyArray<Seat>): PendingGame {
         const by = seat.kind === "Robot" ? p.organizer : seat.id;
         return applyPendingCommand(p, by, { type: seat.kind === "Robot" ? "AddRobot" : "AddHuman", seat })
         .throwIfFailed();
-    }, createPending(gameId, a));
+    }, createPending(gameId, a, classicDrawOptions));
 }
 
 
@@ -54,6 +55,15 @@ describe("pendingView", () => {
             expect(view.id).toBe(gameId);
             expect(view.length).toBe("Quick");
             expect(view.seats.map((s) => [s.id, s.name])).toEqual([[a.id, a.name], [b.id, b.name]]);
+        });
+
+
+        it("shows the draw options to every viewer", () => {
+            const p: PendingGame = { ...build(b), drawOptions: defaultDrawOptions };
+            for (const viewer of [a.id, b.id, outsider]) {
+                expect(pendingViewFor(p, viewer).drawOptions).toEqual(defaultDrawOptions);
+            }
+            expect(pendingViewFor(build(b), outsider).drawOptions).toEqual(classicDrawOptions);
         });
 
 
@@ -101,6 +111,13 @@ describe("pendingView", () => {
 
 
     describe("pendingSummary()", () => {
+
+        it("shows the draw options", () => {
+            const p: PendingGame = { ...build(b), drawOptions: defaultDrawOptions };
+            expect(pendingSummary(p).drawOptions).toEqual(defaultDrawOptions);
+        });
+
+
 
         it("lists names in seat order, robots included, and names the organizer", () => {
             const summary = pendingSummary(build(robo, b));

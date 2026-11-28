@@ -3,6 +3,7 @@ import { FailedResult, SucceededResult, type Result } from "@repo/depot/result";
 import { unwrapOrAddIssue } from "@repo/depot/zodHelpers";
 import { z } from "zod";
 import { type Card, type HazardCard } from "./card.mjs";
+import { validateDrawOptions, type DrawOptions } from "./drawOptions.mjs";
 import { type DrivingZone } from "./drivingZone.mjs";
 import { PlayerId, type GameId, type TeamIndex } from "./ids.mjs";
 import { PlayerName } from "./playerName.mjs";
@@ -65,9 +66,10 @@ export const seatSchema = z.object({
  * order follows from it (see `seatOrder()`).
  */
 export interface GameConfig {
-    readonly id:     GameId;
-    readonly length: GameLength;
-    readonly teams:  ReadonlyArray<ReadonlyArray<Seat>>;
+    readonly id:          GameId;
+    readonly length:      GameLength;
+    readonly teams:       ReadonlyArray<ReadonlyArray<Seat>>;
+    readonly drawOptions: DrawOptions;
 }
 
 
@@ -90,11 +92,16 @@ export function seatOrder(
 
 /**
  * Checks that a config can be played: the seat count has a variant whose
- * team layout matches, names and ids are unique, and someone is human.
+ * team layout matches, names and ids are unique, someone is human, and the
+ * draw options go together.
  * @param c - The config
  * @returns The config, or a plain-English reason it cannot be played
  */
 export function validateGameConfig(c: GameConfig): Result<GameConfig, string> {
+    const options = validateDrawOptions(c.drawOptions);
+    if (options.failed) {
+        return new FailedResult(describeRejection(options.error));
+    }
     const seats = c.teams.flat();
     const variantResult = variantForSeatCount(seats.length);
     if (variantResult.failed) {

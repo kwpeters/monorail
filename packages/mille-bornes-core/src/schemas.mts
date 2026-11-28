@@ -7,6 +7,7 @@ import {
     safetyCardSchema
 } from "./card.mjs";
 import { type PlayerCommand } from "./commands.mjs";
+import { classicDrawOptions, drawOptionsSchema, validateDrawOptions } from "./drawOptions.mjs";
 import { gameLengthSchema, seatSchema, validateGameConfig, type Game } from "./game.mjs";
 import { GameId, TeamIndex } from "./ids.mjs";
 import { checkInvariants } from "./invariants.mjs";
@@ -14,6 +15,7 @@ import { Miles } from "./miles.mjs";
 import { type PendingCommand, type PendingGame } from "./pendingGame.mjs";
 import { PlayerName } from "./playerName.mjs";
 import { Points } from "./points.mjs";
+import { describeRejection } from "./rejection.mjs";
 
 
 // Size caps: the most any valid game or lobby can hold.
@@ -136,9 +138,10 @@ const raceResultSchema = z.strictObject({
 
 const gameSchema: z.ZodType<Game> = z.strictObject({
     config: z.strictObject({
-        id:     gameIdSchema,
-        length: gameLengthSchema,
-        teams:  capped(capped(strictSeatSchema, maxTeamSize), maxTeams),
+        id:          gameIdSchema,
+        length:      gameLengthSchema,
+        teams:       capped(capped(strictSeatSchema, maxTeamSize), maxTeams),
+        drawOptions: drawOptionsSchema.default(classicDrawOptions),
     }),
     players: capped(z.strictObject({
         seat: strictSeatSchema,
@@ -178,10 +181,11 @@ const gameSchema: z.ZodType<Game> = z.strictObject({
 
 
 const pendingGameSchema: z.ZodType<PendingGame> = z.strictObject({
-    id:        gameIdSchema,
-    organizer: playerIdSchema,
-    length:    gameLengthSchema,
-    seats:     capped(strictSeatSchema, maxSeats),
+    id:          gameIdSchema,
+    organizer:   playerIdSchema,
+    length:      gameLengthSchema,
+    drawOptions: drawOptionsSchema.default(classicDrawOptions),
+    seats:       capped(strictSeatSchema, maxSeats),
 });
 
 
@@ -262,8 +266,12 @@ export function encodePendingGame(p: PendingGame): unknown {
 }
 
 
-// What `applyPendingCommand()` guarantees about the seats.
+// What `applyPendingCommand()` guarantees about the seats and the options.
 function checkSeats(p: PendingGame): Result<PendingGame, string> {
+    const options = validateDrawOptions(p.drawOptions);
+    if (options.failed) {
+        return new FailedResult(describeRejection(options.error));
+    }
     for (const [i, seat] of p.seats.entries()) {
         const earlier = p.seats.slice(0, i);
         if (earlier.some((other) => other.id === seat.id)) {
