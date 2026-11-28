@@ -390,11 +390,11 @@ The owner's decisions are in the spec; the author's calls are listed there and c
 - Produces:
   - `TimerKind` gains `"Replenish"`, and `VisibleTimer.kind` excludes both `"Robot"` and `"Replenish"`.
   - `schedule()`:
-    `Drawing` calls `robotTurn(g)` (no timer for a human: there is no turn timer);
+    `Drawing` calls `robotTurn(g)` with the draw delay, half the usual range (no timer for a human: there is no turn timer);
     `Replenishing` schedules `after("Replenish", 0, ...)` with `ReplenishDrawPile` with `shuffleCards(g.discardPile.slice(0, -1), this._opts.rand)`.
 
 - [ ] **Step 1: Write failing tests** (fake clock):
-  - `"lets a robot draw in a draw step after its usual delay"`.
+  - `"lets a robot draw in a draw step after half its usual delay range"`.
   - `"schedules nothing for a human in a draw step"`.
   - `"replenishes the draw pile right away and shows no countdown"`: `timer()` is none; after 0 ms the update's events start with `DrawPileReplenished`.
   - `"replenishes again after a restore in Replenishing"`.
@@ -588,22 +588,16 @@ The owner's decisions are in the spec; the author's calls are listed there and c
 
 ---
 
-## Open questions for the owner
+## Owner's answers to the open questions
 
-1. **The cap in a draw step.**
-   The plan ends the race at any draw point once the draw pile is empty after the second reshuffle,
-   even when the player could have taken the top discard.
-   Is that what you want, rather than ending only when the player chooses the draw pile?
-2. **A loop the cap does not stop.**
-   While cards remain in the draw pile, players could take the top discard and discard it back forever.
-   Robots never do this, and humans gain nothing by it.
-   Is that acceptable without another rule?
-3. **Nothing to reshuffle.**
-   When the draw pile is empty and the discard pile holds only its top card, the plan draws nothing and uses no reshuffle.
-   Would you rather that ended the race, or counted as running out?
-4. **Robot turns are slower.**
-   A robot now waits 1 to 3 seconds to draw and again to play.
-   Should the draw delay be shorter?
-5. **Changing the options after creation.**
-   The plan fixes them when the game is created; the waiting room only shows them.
-   Should the organizer be able to change them in the waiting room?
+1. **The cap in a draw step:** as planned.
+   The race ends at any draw point once the draw pile is empty after the second reshuffle.
+2. **The draw-and-discard-back loop:** accepted without another rule.
+3. **Nothing to reshuffle:** as planned.
+   The draw takes nothing and uses no reshuffle, and the race plays out like classic.
+4. **Robot draw delay:** shorter.
+   A robot draws after half the usual delay range
+   (`robotDelayMinMs / 2` to `robotDelayMaxMs / 2`, rounded down),
+   and plays after the usual delay.
+5. **Changing the options after creation:** not in this plan.
+   The options are fixed when the game is created.
