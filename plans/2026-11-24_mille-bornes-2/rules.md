@@ -20,6 +20,7 @@ Where it disagrees with `design.md` or the implementation plans, this file wins.
   The race continues: players "play out or discard in turn the remaining cards in their hands" without drawing.
   A trip completed after the draw pile is exhausted earns the Delayed Action bonus.
   The race ends when a team completes the trip or when all cards have been played (p. 12).
+  This project follows it in classic mode only (see "Draw options" below).
 - **Extra turn.**
   Playing a Safety card, normally or as a Coup Fourré, always earns an immediate extra draw and play.
   A player may chain several Safety cards (p. 9, 12, 14).
@@ -44,6 +45,7 @@ Where it disagrees with `design.md` or the implementation plans, this file wins.
 - **Coup Fourré.**
   When an opponent plays a hazard and you hold the matching Safety card, you may play it immediately, on or off your turn, before anyone draws (p. 13).
   The hazard goes to the discard pile, and the situation before the hazard is restored.
+  (With the replenish option on, this project puts it on the out-of-play pile instead; see "Draw options" below.)
   This game gives the target team 8 seconds to play it (the Coup Fourré window),
   unless the matching Safety card is already on any team's drive pile:
   nobody can hold it then, so there is no window and the hazard lands at once.
@@ -83,8 +85,8 @@ These came from the rulebook and replace what `design.md` and the first plan dra
 - **Discarding.**
   The rulebook says to discard when you cannot make a play (p. 8), but hints C and D (p. 17) tell players to discard useless cards early and to hold Safety cards for a Coup Fourré.
   This project lets a player discard any one card instead of playing.
-- **Early end when nobody can play.**
-  Once the draw pile is empty,
+- **Early end when nobody can play (classic mode).**
+  With both draw options off, once the draw pile is empty,
   the race ends at once if no player holds a card that can be played in any way except a Discard
   (nobody can drive, play a remedy or a safety, or attack).
   Every team is then stuck, for example stopped with no remedy in any hand or short of the exact trip distance,
@@ -96,6 +98,42 @@ These came from the rulebook and replace what `design.md` and the first plan dra
   the team with the most miles wins (or it is a tie).
   With cards still in the draw pile the race goes on,
   because drawing changes what players hold.
+- **Draw options** (chosen by the organizer when creating a game; both on for a new game).
+  - "Discard pile replenishes draw pile" (`replenish`) and "Allow draw from discard pile" (`drawFromDiscard`).
+    The second requires the first: turning it on turns the first on, and a game with only the second is refused.
+    Both off is **classic mode**, the rulebook's rules as described above.
+    Games saved before the options existed load in classic mode.
+  - **Out-of-play pile.**
+    With `replenish` on, played remedies, the hazards they cured, and a hazard countered by a Coup Fourré
+    go to an out-of-play pile, as they would stay on a team's battle pile in the real game.
+    Only cards discarded by choice go to the discard pile.
+    The out-of-play pile is not shown, cannot be drawn from, and is never reshuffled.
+  - **Reshuffle.**
+    With `replenish` on, when a player must draw and the draw pile is empty,
+    every discard except the top one is shuffled into a new draw pile;
+    the top discard stays face up.
+    There is nothing to reshuffle when the discard pile holds only its top card;
+    then the draw gives nothing.
+  - **At most 2 reshuffles per race.**
+    When a draw is due, the draw pile is empty and both reshuffles are used, the race ends at once,
+    as if the cards had run out: the team with the most miles wins (or it is a tie).
+    Without the cap, players could draw and discard forever.
+  - **Early end with `replenish` on.**
+    The race also ends at once when no card in the hands, the draw pile or the discard pile
+    could ever be played by any team in the current position
+    (for example a team at 975 miles after all ten 25-mile cards are played, with every other team stuck too).
+    Reshuffling creates no distance cards, so a race can reach this point.
+  - **Draw step.**
+    With `drawFromDiscard` on, a player starts each turn by choosing a pile:
+    the top of the draw pile, or the top of the discard pile, which every player sees taken.
+    The Coup Fourré replacement draw is a choice too, so a Coup Fourré is followed by two draw steps.
+    With `drawFromDiscard` off the draw is automatic, as in the rulebook.
+  - **Delayed Action** is never scored while `replenish` is on (the owner's decision),
+    because the draw pile running out is a passing moment, not the end of the deck.
+  - **Editions differ.**
+    Older rulebooks, like the owner's, end the drawing when the draw pile runs out and play out the hands;
+    some newer editions and many house rules reshuffle the discards into a new draw pile instead.
+    Drawing from the discard pile is not in the owner's rulebook; it is this project's addition.
 - **No stacked Speed Limits.**
   The rulebook allows a Speed Limit on a team that already has one (hint H, p. 18).
   By the owner's decision this project refuses it, because a second Speed Limit has no effect.
@@ -107,7 +145,7 @@ These came from the rulebook and replace what `design.md` and the first plan dra
   For example a Roll while already rolling, or a remedy with nothing to cure.
   The player gets a plain explanation and can discard instead.
 - **Game lengths** (chosen by the organizer).
-  - Quick: one race; the first team to complete the trip wins, or the team with the most miles if the cards run out.
+  - Quick: one race; the first team to complete the trip wins, or the team with the most miles if the race ends without a completed trip.
     If teams tie on miles, another race is dealt.
   - Short: races until a team reaches 2,000 points.
   - Full: races until a team reaches 5,000 points, as in the rulebook.
@@ -149,7 +187,7 @@ Only the first team to reach 700 gets the choice, and the decision belongs to th
 - **Call Extension.**
   The race continues as a 1,000-mile race for every team, so every team's limit is now 1,000.
   - If the caller reaches 1,000 first, the caller scores the 400 trip bonus plus a 200 Extension bonus.
-  - If anyone else reaches 1,000 first, or the cards run out first, the caller scores no trip bonus,
+  - If anyone else reaches 1,000 first, or the race ends without a completed trip, the caller scores no trip bonus,
     and **every other team** scores the 200 Extension bonus (the owner's reading of "his opponent or opponents", chosen to raise the stakes).
     The team that completes the trip also keeps its 400 trip bonus.
 - If the player does not answer in time, the server counts that as not calling Extension.

@@ -44,7 +44,9 @@ The old projects are deleted at the end.
   A started game is locked to the players who began it.
 - A hint or "suggest a move" feature.
 - In-game chat.
-- House-rule options, custom race distances, or custom point goals in the UI (only the three presets below).
+- Custom race distances or custom point goals in the UI (only the three presets below),
+  and house-rule options other than the two draw options
+  (see "Draw options: replenish and draw from discard").
 - Game history, statistics, or leaderboards.
 - Localization and desktop-optimized layouts.
 
@@ -129,7 +131,9 @@ Crash recovery options:
 - tRPC supplies the API contract to the client through a type-only import of the router.
   The client imports everything else (types, command schemas, legality checks, rejection messages) from core.
 - Test tools: Jasmine for core and server (the repo convention); Vitest with Testing Library for the web app; `fast-check` for property-based tests; Playwright for a few multi-browser end-to-end runs.
-- Automatic draw at the start of a turn, with a visible draw animation.
+- Automatic draw at the start of a turn, with a visible draw animation,
+  unless the game allows drawing from the discard pile:
+  then the player taps the pile to draw from (see "Draw options: replenish and draw from discard").
 - Tap a card, then tap a target, as a two-step play to prevent accidental plays.
   Long-pressing any card shows a one-sentence explanation.
 - Teams follow from the seat count (2 seats: 2 teams of 1; 3: 3 teams of 1; 4: 2 teams of 2; 6: 3 teams of 2).
@@ -150,7 +154,8 @@ The engine is a set of pure functions over immutable values.
 
 - `applyCommand(state, command)` returns `Result<{ state, events }, Rejection>`.
   The engine never reads a clock and never generates randomness.
-  A shuffled deck is supplied by the caller (a command carries it, or the caller passes a provider) when a race is dealt.
+  A shuffled deck is supplied by the caller (a command carries it, or the caller passes a provider) when a race is dealt,
+  and so are the shuffled cards when the discard pile replenishes the draw pile.
 - `Rejection` is a typed discriminated union (for example `ThirdTwoHundred`, `NotRolling`, `SpeedLimitActive`, `NotYourTurn`, `HazardAlreadyActive`), never a bare string.
   A core function renders each rejection as a plain-English sentence for new players.
 - `events` is a list of typed, public facts about what just happened (for example "Ann played Flat Tire on Team 2", "Bob played Puncture Proof as a Coup Fourre", "race over").
@@ -158,7 +163,8 @@ The engine is a set of pure functions over immutable values.
 - `viewFor(state, player)` returns the per-player view: the viewer's own hand, other players' names, teams, turns and card counts, each team's public driving zone, the draw pile count, the discard pile top, and phase-specific prompts.
   It never contains other hands, the draw pile order, or any other player's credential.
 - `legalPlays(view)` and the command validation share one implementation, so the client can dim unplayable cards and explain them while the server stays authoritative.
-- When the draw pile is empty and no player holds any play except a Discard (`isDeadPosition(game)`),
+- In classic mode (both draw options off),
+  when the draw pile is empty and no player holds any play except a Discard (`isDeadPosition(game)`),
   the engine ends the race at once as `Exhausted`, instead of waiting for everyone to discard their hands away.
   The check runs in two places, and asks every player as if it were their turn:
   - before a turn starts (`nextTurn`), when the draw pile is already empty;
@@ -168,10 +174,12 @@ The engine is a set of pure functions over immutable values.
     The drawn card stays in the drawer's hand, which is then 7 cards (the only time a finished race has 7),
     and `eventsFor` hides it from the other players as for any draw.
   Discards change nothing the rules or the scoring look at, so the result is the one playing them out would give.
+  When the discard pile replenishes the draw pile, a generalized check replaces this one
+  (see "Draw options: replenish and draw from discard").
 - The domain makes illegal states unrepresentable and avoids primitive obsession:
   branded types (for example `PlayerId`, `GameId`, `Miles` as a multiple of 25, `Points`, `PlayerName`), discriminated unions for a driving zone's status (a zone cannot be both rolling and hazarded) and for the game phase, and no parallel arrays whose lengths must agree.
   Zod schemas exist at the boundaries (commands in, views and snapshots out) and for enums; they are not the only line of defense inside the engine.
-- A game phase is a union such as: a player's turn, a Coup Fourre window, an Extension offer, race over, game over.
+- A game phase is a union such as: a player's turn, a draw step, a reshuffle of the discard pile, a Coup Fourre window, an Extension offer, race over, game over.
 
 ### Coup Fourre window
 
@@ -195,6 +203,7 @@ The server owns the timer (default 8 seconds, configurable) and sends the engine
   An instant answer would give a robot away, so a quick answer never does.
   The window still runs in full.
 - A Coup Fourre played in the window cancels the hazard, scores the bonus, and gives the player a replacement draw and the next turn.
+  When the game allows drawing from the discard pile, both draws are the player's choice (two draw steps in a row).
   If the window closes with no Coup Fourre, the hazard lands.
 - The window state must survive a snapshot and restart (the server restarts the window rather than resolving it silently).
 
@@ -212,6 +221,151 @@ Everyone can see who is deciding, so there is no hidden information here.
 - Declining ends the race with the trip completed at 700.
   Calling raises every team's limit to 1,000 and the race continues.
 - The offer state must survive a snapshot and restart (the server restarts the timer).
+
+### Draw options: replenish and draw from discard
+
+Decided with the owner on 2026-11-28.
+Two per-game options change what happens to discards and where a player draws from.
+The organizer chooses them in the lobby when creating a game,
+the waiting room shows them to everyone,
+and they are stored in the game's config.
+Both are on for a new game.
+Both off is **classic mode**: the rules described everywhere else in this document, exactly as before.
+
+| Option                             | Key               | New games | Old snapshots |
+| ---------------------------------- | ----------------- | --------- | ------------- |
+| Discard pile replenishes draw pile | `replenish`       | On        | Off           |
+| Allow draw from discard pile       | `drawFromDiscard` | On        | Off           |
+
+- **The link.**
+  Drawing from the discard pile requires the replenish option.
+  Turning on "Allow draw from discard pile" turns on "Discard pile replenishes draw pile",
+  and the create form keeps the replenish option on and disabled while drawing from the discard pile is on.
+  A config with `drawFromDiscard` on and `replenish` off is invalid:
+  snapshot decoding, the server and the engine refuse it.
+- **Old games.**
+  Snapshots written before the options existed have none.
+  Those games were started under classic rules, so they decode with both options off.
+
+#### Approaches considered
+
+- **Linked or independent options: linked (the owner's choice).**
+  Three combinations instead of four to explain and test,
+  and drawing from the discard pile only makes sense when discards stay in play.
+- **Out-of-play cards in the reshuffle: excluded (the owner agreed).**
+  In the real game, played remedies and the hazards they cured stay face up on the team's battle pile
+  and never go back into the deck.
+  Reshuffling them would bring cured hazards and spent remedies back late in a race.
+- **Automatic or tapped draw: tapped, whenever drawing from the discard pile is allowed.**
+  The tap is required even when the discard pile is empty,
+  so the choice looks the same on every turn and new players learn it.
+  With drawing from the discard pile off, the draw stays automatic, also when the replenish option is on.
+- **Eager or lazy reshuffle: lazy, with the top discard left in place.**
+  The discard pile is shuffled into a new draw pile only when a player must draw from an empty draw pile.
+  The top discard stays face up on the otherwise empty discard pile, so it can still be taken,
+  and taking it never reshuffles.
+- **A cap on reshuffles: at most 2 per race, then the race ends.**
+  Without a cap, a race with drawing from the discard pile could go on forever, players drawing and discarding.
+  When the draw pile runs out a third time, the race ends at once as `Exhausted`.
+- **The early end: generalized, not disabled.**
+  The owner had believed that with reshuffles someone always reaches the goal.
+  That is false: reshuffling creates no distance cards,
+  so late in a race every team can need exact miles that no longer exist anywhere
+  (a team at 975 when all ten 25s are played).
+  Disabling the early end would leave such a race to run into the cap;
+  the generalized check ends it as soon as nothing can ever change.
+
+#### Rules with the options on
+
+- **Out-of-play pile.**
+  Today the engine puts played remedies, the hazards they cured, a speed limit that Right of Way cleared,
+  and a hazard countered by a Coup Fourre on the discard pile.
+  With the replenish option on they go to a separate out-of-play pile (`Game.outOfPlay`).
+  Only cards discarded by choice (the Discard command) go to the discard pile.
+  The out-of-play pile is not shown, cannot be drawn from, and is never reshuffled;
+  the card-conservation invariant counts it.
+  In classic mode cleared cards still go to the discard pile, so classic play, and the discard top the table shows, are unchanged.
+  The routing is keyed on the replenish option alone, which is enough because drawing from the discard pile requires it.
+- **Draw step.**
+  With drawing from the discard pile on, a turn starts with a draw step (phase `Drawing`).
+  The player on turn issues `Draw` (the top of the draw pile) or `DrawFromDiscard` (the top of the discard pile),
+  and nothing else is legal for that player until they have drawn.
+  `Draw` is always legal in a draw step, so the step can never leave the game stuck.
+  Taking the discard top is public: the card was face up, so every player sees which card was taken.
+  A draw from the draw pile stays hidden from the other players, as today.
+- **Coup Fourre.**
+  The replacement draw is a draw step too, from either pile,
+  and the extra turn then starts with its own draw step: two draw steps in a row.
+  The countered hazard goes to the out-of-play pile, so it does not change the discard top.
+  When both piles are empty, no draw happens, as today.
+- **Reshuffle.**
+  When a player must draw from the draw pile and it is empty,
+  every discard except the top one is shuffled into a new draw pile, and the draw is made from it.
+  The engine stays pure: it enters a `Replenishing` phase,
+  and the server answers with a `ReplenishDrawPile` system command that carries the shuffled cards,
+  which the engine checks against the actual discards.
+  An event (`DrawPileReplenished`, with the count) lets the table announce and animate it.
+- **Cap.**
+  The game state records the number of reshuffles in the race (at most `maxReshuffles = 2`).
+  When a draw is due, the draw pile is empty and no reshuffle is left, the race ends at once as `Exhausted`:
+  the farthest team wins, scores are as for any exhausted race, and the hands keep their cards.
+  The race summary says why ("The deck ran out for the third time.").
+- **Early end.**
+  The race ends as `Exhausted` when no card in circulation (the hands, the draw pile and the discard pile;
+  the out-of-play pile is excluded) could ever be played by any team in the current board state.
+  The check takes each distinct card in circulation and each team:
+  a distance card, remedy or safety on that team's own zone, and a hazard on each other team.
+  Zones only change by plays, and draws, discards and reshuffles only move cards within circulation,
+  so a card nobody can play now can never become playable.
+  It runs on the server at every turn start while the replenish option is on (never in render code).
+  It is at most 19 card kinds × 3 teams × 2 targets, a little over a hundred cheap zone checks;
+  the plan benchmarks it against a target well under 1 ms.
+  The cap and this check end the race the same way, whichever comes first;
+  the summary says "No team could play another card." for this one.
+- **Delayed Action.**
+  Never awarded while the replenish option is on (the owner's decision):
+  an empty draw pile is a passing moment, not the end of the deck.
+  The score sheet keeps the row, showing 0.
+  Classic mode is unchanged.
+- **Robots.**
+  In a draw step a robot takes the top discard when it would cure its team right away:
+  - a remedy for an active hazard (a blocking hazard showing, or the speed limit), including a Roll on a Stop (the owner's rule);
+  - a Roll when the team needs one (status `NeedsRoll`, so no Right of Way) (agreed extension);
+  - a safety the team has not played (agreed extension; a safety is always playable then).
+
+  Otherwise, or when the discard pile is empty, it draws from the draw pile.
+  A robot's draw has the usual random delay, so a robot turn now has two delays.
+  Its choice is public, so it may hint at a robot; the disguise is best-effort.
+
+#### Calls made by the author (not yet confirmed by the owner)
+
+- **The cap applies at every draw point**, also in a draw step where the player could have taken the discard top.
+  Ending only when the player chooses `Draw` would let players take the discard top and discard it back forever,
+  which is the loop the cap exists to stop, and it would make tapped and automatic draws end differently.
+- **Nothing beneath the top discard.**
+  When the draw pile is empty and the discard pile holds at most its top card, there is nothing to reshuffle:
+  `Draw` draws nothing (the player plays from the hand they have) and no reshuffle is used.
+  When both piles are empty there is no draw step.
+- **The reshuffle phase.**
+  The alternative, refusing `Draw` with a reason such as `NeedsReshuffle` so the server reshuffles and replays it,
+  would break the Table's rule that a refused command changes nothing,
+  and the automatic draw (replenish on, drawing from the discard pile off) has no command to refuse.
+  A `Replenishing` phase is derived like `RaceOver`:
+  the Table schedules the system command on a 0 ms timer that is never shown as a countdown,
+  and a snapshot taken in that phase simply fires it again after a restart.
+- **A new public event.**
+  Taking the discard top is a new `DiscardTaken` event rather than a `source` field on `CardDrawn`,
+  so classic events stay byte-identical and `eventsFor` (which hides drawn cards) needs no change.
+- **The race result says how an exhausted race ended**
+  (`cause: "NoPlays" | "DeckRanOut"`, defaulting to `NoPlays` for old snapshots),
+  because the summary is rendered from the result, also after a reconnect.
+- **Where "on by default" lives.**
+  The core functions and the hub take the options explicitly;
+  the default is the create form's initial state and the API's value when a client sends none.
+  Test helpers pin classic mode, so existing seeded fixtures do not move.
+- **The options are fixed at creation.**
+  The waiting room shows them but has no control to change them.
+- **The lobby list** marks a game that uses classic rules.
 
 ### Rules baseline
 
@@ -251,7 +405,7 @@ with one row per line of the rulebook's score sheet (total brought forward, mile
 - React and Vite, portrait phone layout, tap targets large enough for any hand, no hover-only interactions.
 - Screens: name entry, lobby, organizer and joiner waiting rooms, game table, race and game summary, reveal.
 - Game table: the approved "scoreboard rows" layout.
-  A top bar says exactly what to do ("Your turn: play or discard a card") and turns green on your turn; for everyone else it says who is playing.
+  A top bar says exactly what to do ("Your turn: play or discard a card", or "Your turn: draw a card" in a draw step) and turns green on your turn; for everyone else it says who is playing.
   Your phone plays a sound and a short vibration (where supported) on your turn.
   The table has no header, to leave room for two teams to fit without scrolling:
   a 44 by 44 menu button at the top right of the top bar opens a list over the table with Mute sounds and,
