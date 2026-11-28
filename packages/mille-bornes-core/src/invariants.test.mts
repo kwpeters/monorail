@@ -241,7 +241,9 @@ describe("invariants", () => {
 
 
             it("passes with an empty draw pile, discards to reshuffle and a reshuffle left", () => {
-                const replenishOnly = withDrawOptions(oneOnOne(), { replenish: true, drawFromDiscard: false });
+                const replenishOnly = withDrawOptions(
+                    oneOnOne(), { replenish: true, drawFromDiscard: false }
+                );
                 const games: ReadonlyArray<[string, Game]> = [
                     ["both options", replenishing()],
                     ["replenish only", replenishing(replenishOnly)],
@@ -263,23 +265,27 @@ describe("invariants", () => {
             it("fails when the draw pile is not empty", () => {
                 const g = replenishing();
                 const [card, ...discardPile] = g.discardPile;
-                expect(failure({ ...g, drawPile: [card!], discardPile })).toContain("still holds 1 card");
+                expect(failure({ ...g, drawPile: [card!], discardPile }))
+                .toContain("still holds 1 card");
             });
 
 
             it("fails with fewer than 2 cards on the discard pile", () => {
                 const g = replenishing();
-                expect(failure({ ...g, discardPile: g.discardPile.slice(0, 1) })).toContain("at least 2");
+                expect(failure({ ...g, discardPile: g.discardPile.slice(0, 1) }))
+                .toContain("at least 2");
             });
 
 
             it("fails when every reshuffle is used", () => {
-                expect(failure({ ...replenishing(), reshuffles: 2 })).toContain("reshuffles are used");
+                expect(failure({ ...replenishing(), reshuffles: 2 }))
+                .toContain("reshuffles are used");
             });
 
 
             it("fails on a reshuffle naming an unknown player", () => {
-                const zed = PlayerId.tryCreate("00000000-0000-4000-8000-00000000ffff").throwIfFailed();
+                const zed = PlayerId.tryCreate("00000000-0000-4000-8000-00000000ffff")
+                .throwIfFailed();
                 const phase = { kind: "Replenishing", player: zed, replacement: true } as const;
                 expect(failure({ ...replenishing(), phase })).toContain("unknown player");
             });
@@ -561,7 +567,10 @@ describe("invariants", () => {
             const team2 = 2 as TeamIndex;
             const cases: ReadonlyArray<[RaceOutcome, string]> = [
                 [{ kind: "TripCompleted", team: team2, delayedAction: false, extensionCaller: null }, "trip"],
-                [{ kind: "Exhausted", winner: team2, extensionCaller: null, cause: "NoPlays" }, "winner"],
+                [
+                    { kind: "Exhausted", winner: team2, extensionCaller: null, cause: "NoPlays" },
+                    "winner",
+                ],
                 [
                     { kind: "TripCompleted", team: 0 as TeamIndex, delayedAction: false, extensionCaller: team2 },
                     "Extension caller team 2",
@@ -578,7 +587,12 @@ describe("invariants", () => {
 
         it("fails on a race result whose Extension caller differs from the game's", () => {
             const caller = 0 as TeamIndex;
-            const noCaller: RaceOutcome = { kind: "Exhausted", winner: "Tie", extensionCaller: null, cause: "NoPlays" };
+            const noCaller: RaceOutcome = {
+                kind:            "Exhausted",
+                winner:          "Tie",
+                extensionCaller: null,
+                cause:           "NoPlays",
+            };
             const team1Called: RaceOutcome = { ...noCaller, extensionCaller: 1 as TeamIndex };
             expect(failure(raceOverWith(noCaller, { kind: "Called", caller })[1])).toContain("Extension caller");
             expect(failure(raceOverWith(team1Called)[1])).toContain("Extension caller");

@@ -156,7 +156,9 @@ function checkReplenishing(g: Game): Result<void, string> {
     }
     if (g.drawPile.length > 0) {
         const count = g.drawPile.length;
-        return inconsistent(`${problem}, but it still holds ${count} card${count === 1 ? "" : "s"}.`);
+        return inconsistent(
+            `${problem}, but it still holds ${count} card${count === 1 ? "" : "s"}.`
+        );
     }
     if (g.discardPile.length < 2) {
         return inconsistent(

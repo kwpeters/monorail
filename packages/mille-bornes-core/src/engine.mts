@@ -557,7 +557,8 @@ function sameCards(a: ReadonlyArray<Card>, b: ReadonlyArray<Card>): boolean {
     const count = (cards: ReadonlyArray<Card>, card: Card): number => {
         return cards.filter((c) => c === card).length;
     };
-    return a.length === b.length && cardSchema.options.every((card) => count(a, card) === count(b, card));
+    return a.length === b.length &&
+        cardSchema.options.every((card) => count(a, card) === count(b, card));
 }
 
 

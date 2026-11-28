@@ -175,7 +175,8 @@ function emptyDrawPile(
     });
     // buildGame() puts every card no part places on the discard pile.
     if (g.discardPile.length !== discardPile.length) {
-        throw new Error(`emptyDrawPile: ${g.discardPile.length - discardPile.length} cards were not placed.`);
+        const unplaced = g.discardPile.length - discardPile.length;
+        throw new Error(`emptyDrawPile: ${unplaced} cards were not placed.`);
     }
     return g;
 }
@@ -777,8 +778,12 @@ describe("engine", () => {
                     [rollingAt(Card.dist100), rollingAt(Card.dist200)]
                 );
                 const { game, events } = play(g, ann, { type: "Drive", card: Card.dist25 });
-                expect(resultOf(game).outcome)
-                .toEqual({ kind: "Exhausted", winner: team1, extensionCaller: null, cause: "NoPlays" });
+                expect(resultOf(game).outcome).toEqual({
+                    kind:            "Exhausted",
+                    winner:          team1,
+                    extensionCaller: null,
+                    cause:           "NoPlays",
+                });
                 expect(game.phase.kind).toBe("RaceOver");
                 expect(events.map((e) => e.type)).toEqual(["DistancePlayed", "RaceEnded"]);
             });
@@ -790,8 +795,12 @@ describe("engine", () => {
                     [rollingAt(Card.dist100, Card.dist75), rollingAt(Card.dist200)]
                 );
                 const { game } = play(g, ann, { type: "Drive", card: Card.dist25 });
-                expect(resultOf(game).outcome)
-                .toEqual({ kind: "Exhausted", winner: "Tie", extensionCaller: null, cause: "NoPlays" });
+                expect(resultOf(game).outcome).toEqual({
+                    kind:            "Exhausted",
+                    winner:          "Tie",
+                    extensionCaller: null,
+                    cause:           "NoPlays",
+                });
             });
 
 
@@ -799,8 +808,12 @@ describe("engine", () => {
                 const g = exhaustedGame([[Card.drivingAce], [], [], []], [rollingAt(Card.dist100), newZone()]);
                 const { game, events } = play(g, ann, { type: "PlaySafety", card: Card.drivingAce });
                 expect(events.map((e) => e.type)).toEqual(["SafetyPlayed", "RaceEnded"]);
-                expect(resultOf(game).outcome)
-                .toEqual({ kind: "Exhausted", winner: team0, extensionCaller: null, cause: "NoPlays" });
+                expect(resultOf(game).outcome).toEqual({
+                    kind:            "Exhausted",
+                    winner:          team0,
+                    extensionCaller: null,
+                    cause:           "NoPlays",
+                });
             });
 
 
@@ -812,8 +825,12 @@ describe("engine", () => {
                     extension: { kind: "Called", caller: team1 },
                 });
                 const { game } = play(g, ann, { type: "Drive", card: Card.dist25 });
-                expect(resultOf(game).outcome)
-                .toEqual({ kind: "Exhausted", winner: team0, extensionCaller: team1, cause: "NoPlays" });
+                expect(resultOf(game).outcome).toEqual({
+                    kind:            "Exhausted",
+                    winner:          team0,
+                    extensionCaller: team1,
+                    cause:           "NoPlays",
+                });
             });
 
         });
@@ -1457,8 +1474,12 @@ describe("engine", () => {
                 const called = play(lastCard(), ann, callExtension);
                 expect(called.events.map((e) => e.type)).toEqual(["ExtensionCalled", "RaceEnded"]);
                 const result = resultOf(called.game);
-                expect(result.outcome)
-                .toEqual({ kind: "Exhausted", winner: team0, extensionCaller: team0, cause: "NoPlays" });
+                expect(result.outcome).toEqual({
+                    kind:            "Exhausted",
+                    winner:          team0,
+                    extensionCaller: team0,
+                    cause:           "NoPlays",
+                });
                 expect(result.scores.map((s) => s.extension)).toEqual([0, 200, 200] as Array<Points>);
 
                 const declined = play(lastCard(), ann, declineExtension);
@@ -1555,8 +1576,12 @@ describe("engine", () => {
             expect(opened.game.phase.kind).toBe("HazardIncoming");
             const { game, events } = close(opened.game);
             expect(events.map((e) => e.type)).toEqual(["HazardLanded", "RaceEnded"]);
-            expect(resultOf(game).outcome)
-            .toEqual({ kind: "Exhausted", winner: team1, extensionCaller: null, cause: "NoPlays" });
+            expect(resultOf(game).outcome).toEqual({
+                kind:            "Exhausted",
+                winner:          team1,
+                extensionCaller: null,
+                cause:           "NoPlays",
+            });
         });
 
 
@@ -1827,8 +1852,12 @@ describe("engine", () => {
                     drawPile: [],
                 });
                 const { game } = play(g, ann, { type: "Drive", card: Card.dist25 });
-                expect(resultOf(game).outcome)
-                .toEqual({ kind: "Exhausted", winner: "Tie", extensionCaller: null, cause: "NoPlays" });
+                expect(resultOf(game).outcome).toEqual({
+                    kind:            "Exhausted",
+                    winner:          "Tie",
+                    extensionCaller: null,
+                    cause:           "NoPlays",
+                });
                 expect(game.phase.kind).toBe("RaceOver");
                 expect(close(game, startRace(createDeck())).game.raceNumber).toBe(2);
             });
@@ -1874,7 +1903,9 @@ describe("engine", () => {
         const annSix = [Card.stop, Card.stop, Card.accident, Card.roll, Card.roll, Card.gasoline];
         const fiveDiscards = [Card.dist50, Card.stop, Card.dist25, Card.repairs, Card.gasoline];
         const below = fiveDiscards.slice(0, -1);
-        const replenish = (cards: ReadonlyArray<Card>): SystemCommand => ({ type: "ReplenishDrawPile", cards });
+        const replenish = (cards: ReadonlyArray<Card>): SystemCommand => {
+            return { type: "ReplenishDrawPile", cards };
+        };
 
 
         /** Ann's draw step with an empty draw pile and `discardPile`. */
@@ -1893,7 +1924,8 @@ describe("engine", () => {
                 fiveDiscards,
                 { reshuffles }
             );
-            const window = play(g, ann, { type: "Attack", card: Card.flatTire, targetTeam: team1 }).game;
+            const attack = { type: "Attack", card: Card.flatTire, targetTeam: team1 } as const;
+            const window = play(g, ann, attack).game;
             return play(window, bob, { type: "CoupFourre", card: Card.punctureProof });
         }
 
@@ -1969,7 +2001,8 @@ describe("engine", () => {
                 { type: "CardDiscarded", player: ann, card: Card.stop },
                 { type: "TurnStarted", player: bob },
             ]);
-            expect(discarded.game.phase).toEqual({ kind: "Replenishing", player: bob, replacement: false });
+            expect(discarded.game.phase)
+            .toEqual({ kind: "Replenishing", player: bob, replacement: false });
 
             const cards = discarded.game.discardPile.slice(0, -1);
             const { game, events } = close(discarded.game, replenish(cards));
@@ -1985,7 +2018,8 @@ describe("engine", () => {
         it("waits for a reshuffle before a Coup Fourre's automatic replacement draw", () => {
             const answered = bobCoupFourre(replenishing.six, 0);
             expect(answered.events.map((e) => e.type)).toEqual(["CoupFourrePlayed"]);
-            expect(answered.game.phase).toEqual({ kind: "Replenishing", player: bob, replacement: true });
+            expect(answered.game.phase)
+            .toEqual({ kind: "Replenishing", player: bob, replacement: true });
 
             const { game, events } = close(answered.game, replenish(below));
             expect(events.map((e) => e.type))
@@ -2045,7 +2079,8 @@ describe("engine", () => {
             expect(answered.game.phase).toEqual({ kind: "Drawing", player: bob, replacement: true });
             const waiting = play(answered.game, bob, draw);
             expect(waiting.events).toEqual([]);
-            expect(waiting.game.phase).toEqual({ kind: "Replenishing", player: bob, replacement: true });
+            expect(waiting.game.phase)
+            .toEqual({ kind: "Replenishing", player: bob, replacement: true });
 
             const { game, events } = close(waiting.game, replenish(below));
             expect(events).toEqual([

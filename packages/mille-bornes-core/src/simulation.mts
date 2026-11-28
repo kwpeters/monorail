@@ -176,10 +176,10 @@ function step(
                 .mapSuccess((a) => ({ ...a, command: "StartNextRace" }))
                 .mapError(describeRejection);
             case "Replenishing":
-                return applySystemCommand(
-                    g,
-                    { type: "ReplenishDrawPile", cards: shuffleCards(g.discardPile.slice(0, -1), rand) }
-                )
+                return applySystemCommand(g, {
+                    type:  "ReplenishDrawPile",
+                    cards: shuffleCards(g.discardPile.slice(0, -1), rand),
+                })
                 .mapSuccess((a) => ({ ...a, command: "ReplenishDrawPile" }))
                 .mapError(describeRejection);
             default:

@@ -567,6 +567,7 @@ describe("view", () => {
                 offerTo(ann.id, team0),
                 annDrawing(),
                 annDrawingFirst(),
+                annReplenishing(),
             ];
             for (const g of games) {
                 for (const { seat } of g.players) {
