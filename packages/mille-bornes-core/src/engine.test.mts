@@ -1,5 +1,7 @@
 import { type Result } from "@repo/depot/result";
-import { Card, type DistanceCard, type HazardCard, type SafetyCard } from "./card.mjs";
+import {
+    Card, safetyCardSchema, type DistanceCard, type HazardCard, type SafetyCard
+} from "./card.mjs";
 import { type Applied, type PlayerCommand, type SystemCommand } from "./commands.mjs";
 import { createDeck, type DeckKind, type ShuffledDeck } from "./deck.mjs";
 import { newZone, zoneMiles, type DrivingZone } from "./drivingZone.mjs";
@@ -115,13 +117,68 @@ function gameWhereAnnHolds(hand: ReadonlyArray<Card>, parts: Partial<GameParts> 
 const replenishing = {
     four: withDrawOptions(twoByTwo(), { replenish: true, drawFromDiscard: false }),
     two:  withDrawOptions(oneOnOne(), { replenish: true, drawFromDiscard: false }),
+    six:  withDrawOptions(threeByTwo(), { replenish: true, drawFromDiscard: false }),
 };
 
 
 /** Allows drawing from the discard pile, so turns start with a draw step. */
 const drawing = {
     four: withDrawOptions(twoByTwo(), { replenish: true, drawFromDiscard: true }),
+    six:  withDrawOptions(threeByTwo(), { replenish: true, drawFromDiscard: true }),
 };
+
+
+function hundreds(n: number): Array<DistanceCard> {
+    return Array.from({ length: n }, () => Card.dist100);
+}
+
+
+/**
+ * A 6-seat game on Ann's turn whose draw pile is empty and whose discard pile
+ * is `discardPile`.  The teams are at 975, 950 and 900 miles, so the zones
+ * hold every 200, 100 and 75; team 2 also has every safety no hand holds,
+ * and team 0 has called Extension.  `hands` gives the first hands in turn
+ * order; the 50s and 25s left over fill the next hands, 6 each, and the
+ * hazards and remedies left over are out of play.
+ */
+function emptyDrawPile(
+    config: GameConfig,
+    hands: ReadonlyArray<ReadonlyArray<Card>>,
+    discardPile: ReadonlyArray<Card>,
+    parts: Partial<GameParts> = {}
+): Game {
+    const placed = [...hands.flat(), ...discardPile];
+    const left = (card: Card, total: number): Array<Card> => {
+        return Array.from({ length: total - placed.filter((c) => c === card).length }, () => card);
+    };
+    const rest = [...left(Card.dist50, 9), ...left(Card.dist25, 9)];
+    const restHands = Array.from(
+        { length: Math.ceil(rest.length / 6) },
+        (_, i) => rest.slice(6 * i, 6 * i + 6)
+    );
+    const safeties = safetyCardSchema.options
+    .filter((card) => !placed.includes(card))
+    .map((card) => ({ card, coupFourre: false }));
+    const seventyFives = Array.from({ length: 9 }, (): DistanceCard => Card.dist75);
+    const g = buildGame({
+        config,
+        hands: [...hands, ...restHands],
+        zones: [
+            rollingAt(Card.dist200, Card.dist200, ...hundreds(5), Card.dist75),
+            rollingAt(Card.dist200, Card.dist200, ...hundreds(5), Card.dist50),
+            { ...rollingAt(...hundreds(2), ...seventyFives, Card.dist25), safeties },
+        ],
+        discardPile,
+        extension: { kind: "Called", caller: team0 },
+        unplaced:  "OutOfPlay",
+        ...parts,
+    });
+    // buildGame() puts every card no part places on the discard pile.
+    if (g.discardPile.length !== discardPile.length) {
+        throw new Error(`emptyDrawPile: ${g.discardPile.length - discardPile.length} cards were not placed.`);
+    }
+    return g;
+}
 
 
 const annHand = [
@@ -686,7 +743,8 @@ describe("engine", () => {
                     [rollingAt(Card.dist100), rollingAt(Card.dist200)]
                 );
                 const { game, events } = play(g, ann, { type: "Drive", card: Card.dist25 });
-                expect(resultOf(game).outcome).toEqual({ kind: "Exhausted", winner: team1, extensionCaller: null });
+                expect(resultOf(game).outcome)
+                .toEqual({ kind: "Exhausted", winner: team1, extensionCaller: null, cause: "NoPlays" });
                 expect(game.phase.kind).toBe("RaceOver");
                 expect(events.map((e) => e.type)).toEqual(["DistancePlayed", "RaceEnded"]);
             });
@@ -698,7 +756,8 @@ describe("engine", () => {
                     [rollingAt(Card.dist100, Card.dist75), rollingAt(Card.dist200)]
                 );
                 const { game } = play(g, ann, { type: "Drive", card: Card.dist25 });
-                expect(resultOf(game).outcome).toEqual({ kind: "Exhausted", winner: "Tie", extensionCaller: null });
+                expect(resultOf(game).outcome)
+                .toEqual({ kind: "Exhausted", winner: "Tie", extensionCaller: null, cause: "NoPlays" });
             });
 
 
@@ -706,7 +765,8 @@ describe("engine", () => {
                 const g = exhaustedGame([[Card.drivingAce], [], [], []], [rollingAt(Card.dist100), newZone()]);
                 const { game, events } = play(g, ann, { type: "PlaySafety", card: Card.drivingAce });
                 expect(events.map((e) => e.type)).toEqual(["SafetyPlayed", "RaceEnded"]);
-                expect(resultOf(game).outcome).toEqual({ kind: "Exhausted", winner: team0, extensionCaller: null });
+                expect(resultOf(game).outcome)
+                .toEqual({ kind: "Exhausted", winner: team0, extensionCaller: null, cause: "NoPlays" });
             });
 
 
@@ -718,7 +778,8 @@ describe("engine", () => {
                     extension: { kind: "Called", caller: team1 },
                 });
                 const { game } = play(g, ann, { type: "Drive", card: Card.dist25 });
-                expect(resultOf(game).outcome).toEqual({ kind: "Exhausted", winner: team0, extensionCaller: team1 });
+                expect(resultOf(game).outcome)
+                .toEqual({ kind: "Exhausted", winner: team0, extensionCaller: team1, cause: "NoPlays" });
             });
 
         });
@@ -1330,7 +1391,8 @@ describe("engine", () => {
                 const called = play(lastCard(), ann, callExtension);
                 expect(called.events.map((e) => e.type)).toEqual(["ExtensionCalled", "RaceEnded"]);
                 const result = resultOf(called.game);
-                expect(result.outcome).toEqual({ kind: "Exhausted", winner: team0, extensionCaller: team0 });
+                expect(result.outcome)
+                .toEqual({ kind: "Exhausted", winner: team0, extensionCaller: team0, cause: "NoPlays" });
                 expect(result.scores.map((s) => s.extension)).toEqual([0, 200, 200] as Array<Points>);
 
                 const declined = play(lastCard(), ann, declineExtension);
@@ -1427,7 +1489,8 @@ describe("engine", () => {
             expect(opened.game.phase.kind).toBe("HazardIncoming");
             const { game, events } = close(opened.game);
             expect(events.map((e) => e.type)).toEqual(["HazardLanded", "RaceEnded"]);
-            expect(resultOf(game).outcome).toEqual({ kind: "Exhausted", winner: team1, extensionCaller: null });
+            expect(resultOf(game).outcome)
+            .toEqual({ kind: "Exhausted", winner: team1, extensionCaller: null, cause: "NoPlays" });
         });
 
 
@@ -1698,7 +1761,8 @@ describe("engine", () => {
                     drawPile: [],
                 });
                 const { game } = play(g, ann, { type: "Drive", card: Card.dist25 });
-                expect(resultOf(game).outcome).toEqual({ kind: "Exhausted", winner: "Tie", extensionCaller: null });
+                expect(resultOf(game).outcome)
+                .toEqual({ kind: "Exhausted", winner: "Tie", extensionCaller: null, cause: "NoPlays" });
                 expect(game.phase.kind).toBe("RaceOver");
                 expect(close(game, startRace(createDeck())).game.raceNumber).toBe(2);
             });
@@ -1733,6 +1797,201 @@ describe("engine", () => {
                 .toEqual({ reason: "MalformedCommand" });
             }
             expect(g).toEqual(snapshot);
+        });
+
+    });
+
+
+    describe("reshuffle and the cap", () => {
+
+        const draw: PlayerCommand = { type: "Draw" };
+        const annSix = [Card.stop, Card.stop, Card.accident, Card.roll, Card.roll, Card.gasoline];
+        const fiveDiscards = [Card.dist50, Card.stop, Card.dist25, Card.repairs, Card.gasoline];
+        const below = fiveDiscards.slice(0, -1);
+        const replenish = (cards: ReadonlyArray<Card>): SystemCommand => ({ type: "ReplenishDrawPile", cards });
+
+
+        /** Ann's draw step with an empty draw pile and `discardPile`. */
+        function annDrawStep(discardPile: ReadonlyArray<Card> = fiveDiscards): Game {
+            return emptyDrawPile(drawing.six, [annSix], discardPile, {
+                phase: { kind: "Drawing", player: ann, replacement: false },
+            });
+        }
+
+
+        /** Ann attacks team 1 with a Flat Tire and Bob answers with Puncture Proof. */
+        function bobCoupFourre(config: GameConfig, reshuffles: number): Applied {
+            const g = emptyDrawPile(
+                config,
+                [[Card.flatTire, ...annSix], [Card.punctureProof, Card.dist25]],
+                fiveDiscards,
+                { reshuffles }
+            );
+            const window = play(g, ann, { type: "Attack", card: Card.flatTire, targetTeam: team1 }).game;
+            return play(window, bob, { type: "CoupFourre", card: Card.punctureProof });
+        }
+
+
+        it("enters Replenishing when Draw finds the draw pile empty", () => {
+            const { game, events } = play(annDrawStep(), ann, draw);
+            expect(events).toEqual([]);
+            expect(game.phase).toEqual({ kind: "Replenishing", player: ann, replacement: false });
+            expect(game.discardPile).toEqual(fiveDiscards);
+            for (const [by, cmd] of [[ann, draw], [ann, discardRoll], [bob, draw]] as const) {
+                expect(refuse(game, by, cmd)).withContext(`${by} ${cmd.type}`)
+                .toEqual({ reason: "WrongPhase" });
+            }
+        });
+
+
+        it("replenishes from every discard but the top, which stays, then draws", () => {
+            const waiting = play(annDrawStep(), ann, draw).game;
+            const shuffled = [Card.repairs, Card.dist25, Card.stop, Card.dist50];
+            const { game, events } = close(waiting, replenish(shuffled));
+            expect(events).toEqual([
+                { type: "DrawPileReplenished", count: 4 },
+                { type: "CardDrawn", player: ann, card: Card.repairs },
+            ]);
+            expect(game.discardPile).toEqual([Card.gasoline]);
+            expect(game.drawPile).toEqual([Card.dist25, Card.stop, Card.dist50]);
+            expect(game.reshuffles).toBe(1);
+            expect(game.phase).toEqual({ kind: "Turn", player: ann });
+            expect(game.players[0]!.hand).toEqual([...annSix, Card.repairs]);
+        });
+
+
+        it("refuses cards that are not the discards below the top", () => {
+            const waiting = play(annDrawStep(), ann, draw).game;
+            const wrong: ReadonlyArray<ReadonlyArray<Card>> = [
+                below.slice(1),
+                [...below, Card.dist25],
+                fiveDiscards,
+                [Card.dist25, ...below.slice(1)],
+            ];
+            for (const cards of wrong) {
+                expect(refuseSystem(waiting, replenish(cards))).withContext(JSON.stringify(cards))
+                .toEqual({ reason: "WrongDrawPile" });
+            }
+            expect(refuseSystem(annDrawStep(), replenish(below))).toEqual({ reason: "WrongPhase" });
+            const malformed = { type: "ReplenishDrawPile", cards: "x" } as unknown as SystemCommand;
+            expect(refuseSystem(waiting, malformed)).toEqual({ reason: "MalformedCommand" });
+        });
+
+
+        it("does not reshuffle when the player takes the top discard from an empty draw pile", () => {
+            const { game, events } = play(annDrawStep(), ann, { type: "DrawFromDiscard" });
+            expect(events).toEqual([{ type: "DiscardTaken", player: ann, card: Card.gasoline }]);
+            expect(game.reshuffles).toBe(0);
+            expect(game.drawPile).toEqual([]);
+            expect(game.phase).toEqual({ kind: "Turn", player: ann });
+        });
+
+
+        it("draws nothing when only the top discard is left", () => {
+            const { game, events } = play(annDrawStep([Card.gasoline]), ann, draw);
+            expect(events).toEqual([]);
+            expect(game.phase).toEqual({ kind: "Turn", player: ann });
+            expect(game.players[0]!.hand.length).toBe(6);
+            expect(game.reshuffles).toBe(0);
+        });
+
+
+        it("reshuffles before the automatic draw when only the replenish option is on", () => {
+            const g = emptyDrawPile(replenishing.six, [annSix], fiveDiscards);
+            const discarded = play(g, ann, { type: "Discard", card: Card.stop });
+            expect(discarded.events).toEqual([
+                { type: "CardDiscarded", player: ann, card: Card.stop },
+                { type: "TurnStarted", player: bob },
+            ]);
+            expect(discarded.game.phase).toEqual({ kind: "Replenishing", player: bob, replacement: false });
+
+            const cards = discarded.game.discardPile.slice(0, -1);
+            const { game, events } = close(discarded.game, replenish(cards));
+            expect(events).toEqual([
+                { type: "DrawPileReplenished", count: 5 },
+                { type: "CardDrawn", player: bob, card: cards[0]! },
+            ]);
+            expect(game.discardPile).toEqual([Card.stop]);
+            expect(game.phase).toEqual({ kind: "Turn", player: bob });
+        });
+
+
+        it("waits for a reshuffle before a Coup Fourre's automatic replacement draw", () => {
+            const answered = bobCoupFourre(replenishing.six, 0);
+            expect(answered.events.map((e) => e.type)).toEqual(["CoupFourrePlayed"]);
+            expect(answered.game.phase).toEqual({ kind: "Replenishing", player: bob, replacement: true });
+
+            const { game, events } = close(answered.game, replenish(below));
+            expect(events.map((e) => e.type))
+            .toEqual(["DrawPileReplenished", "CardDrawn", "TurnStarted", "CardDrawn"]);
+            expect(game.phase).toEqual({ kind: "Turn", player: bob });
+        });
+
+
+        it("ends the race when a turn would start with the draw pile empty and both reshuffles used", () => {
+            const g = emptyDrawPile(drawing.six, [annSix], fiveDiscards, { reshuffles: 2 });
+            const { game, events } = play(g, ann, { type: "Discard", card: Card.stop });
+            expect(events.map((e) => e.type)).toEqual(["CardDiscarded", "RaceEnded"]);
+            expect(resultOf(game).outcome).toEqual({
+                kind:            "Exhausted",
+                winner:          team0,
+                extensionCaller: team0,
+                cause:           "DeckRanOut",
+            });
+            expect(game.players.map((p) => p.hand))
+            .toEqual([annSix.slice(1), ...g.players.slice(1).map((p) => p.hand)]);
+        });
+
+
+        it("ends the race instead of a Coup Fourre's replacement draw when the draw pile is empty and both reshuffles are used", () => {
+            const { game, events } = bobCoupFourre(drawing.six, 2);
+            expect(events.map((e) => e.type)).toEqual(["CoupFourrePlayed", "RaceEnded"]);
+            expect(resultOf(game).outcome).toEqual({
+                kind:            "Exhausted",
+                winner:          team0,
+                extensionCaller: team0,
+                cause:           "DeckRanOut",
+            });
+        });
+
+
+        it("prefers NoPlays when the race is also dead", () => {
+            // Team 0 is at 975, so its 50s overshoot; every 25 is discarded,
+            // every safety is on team 2's zone, and no remedy is needed.
+            const fifties = Array.from({ length: 5 }, () => Card.dist50);
+            const twentyFives = Array.from({ length: 9 }, () => Card.dist25);
+            const g = emptyDrawPile(
+                drawing.six,
+                [[Card.gasoline, ...fifties], [Card.repairs]],
+                [...twentyFives, ...fifties.slice(1)],
+                { reshuffles: 2 }
+            );
+            const { game, events } = play(g, ann, { type: "Discard", card: Card.gasoline });
+            expect(game.players[1]!.hand).toEqual([Card.repairs]);
+            expect(events.map((e) => e.type)).toEqual(["CardDiscarded", "RaceEnded"]);
+            expect(resultOf(game).outcome).toEqual({
+                kind:            "Exhausted",
+                winner:          team0,
+                extensionCaller: team0,
+                cause:           "NoPlays",
+            });
+        });
+
+
+        it("resumes the extra turn after a replacement draw that needed a reshuffle", () => {
+            const answered = bobCoupFourre(drawing.six, 0);
+            expect(answered.game.phase).toEqual({ kind: "Drawing", player: bob, replacement: true });
+            const waiting = play(answered.game, bob, draw);
+            expect(waiting.events).toEqual([]);
+            expect(waiting.game.phase).toEqual({ kind: "Replenishing", player: bob, replacement: true });
+
+            const { game, events } = close(waiting.game, replenish(below));
+            expect(events).toEqual([
+                { type: "DrawPileReplenished", count: 4 },
+                { type: "CardDrawn", player: bob, card: below[0]! },
+                { type: "TurnStarted", player: bob },
+            ]);
+            expect(game.phase).toEqual({ kind: "Drawing", player: bob, replacement: false });
         });
 
     });

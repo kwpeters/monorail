@@ -3,7 +3,7 @@ import { FailedResult, SucceededResult, type Result } from "@repo/depot/result";
 import { z } from "zod";
 import { chooseCommand } from "./bot.mjs";
 import { type Applied, type PlayerCommand } from "./commands.mjs";
-import { shuffleDeck } from "./deck.mjs";
+import { shuffleCards, shuffleDeck } from "./deck.mjs";
 import { deciders } from "./driver.mjs";
 import { applyPlayerCommand, applySystemCommand, createGame } from "./engine.mjs";
 import { type GameEvent } from "./events.mjs";
@@ -83,8 +83,8 @@ export interface SimulationOptions {
     readonly onStep?:    (g: Game) => void;
     /**
      * Called after every command applied, with its type (a player command's,
-     * or "CloseHazardWindow", "CloseExtensionOffer", "StartNextRace") and the
-     * events it emitted.
+     * or "CloseHazardWindow", "CloseExtensionOffer", "StartNextRace",
+     * "ReplenishDrawPile") and the events it emitted.
      */
     readonly onApplied?: (command: string, events: ReadonlyArray<GameEvent>) => void;
     /** How the players choose (default Bot). */
@@ -175,6 +175,13 @@ function step(
                 ))
                 .mapSuccess((a) => ({ ...a, command: "StartNextRace" }))
                 .mapError(describeRejection);
+            case "Replenishing":
+                return applySystemCommand(
+                    g,
+                    { type: "ReplenishDrawPile", cards: shuffleCards(g.discardPile.slice(0, -1), rand) }
+                )
+                .mapSuccess((a) => ({ ...a, command: "ReplenishDrawPile" }))
+                .mapError(describeRejection);
             default:
                 return new FailedResult(`The ${policy} player on turn made no play.`);
         }
@@ -191,6 +198,8 @@ function step(
  * - HazardIncoming: the first target-team seat (in turn order) that plays a
  *   Coup Fourre, else CloseHazardWindow.
  * - ExtensionOffer: the decider's choice, else CloseExtensionOffer.
+ * - Replenishing: ReplenishDrawPile with the discards below the top,
+ *   shuffled by `rand`.
  * - RaceOver: StartNextRace with a deck shuffled by `rand`.
  *
  * `checkInvariants()` runs on every state, the dealt game and GameOver

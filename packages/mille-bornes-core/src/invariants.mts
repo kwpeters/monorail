@@ -147,6 +147,28 @@ function checkResult(g: Game, { outcome, scores }: RaceResult): Result<void, str
 }
 
 
+// The engine waits for a reshuffle only when one is allowed and the draw
+// pile is empty, with discards below the top to reshuffle.
+function checkReplenishing(g: Game): Result<void, string> {
+    const problem = "The draw pile is being replenished";
+    if (!g.config.drawOptions.replenish) {
+        return inconsistent(`${problem}, but replenishing is off.`);
+    }
+    if (g.drawPile.length > 0) {
+        const count = g.drawPile.length;
+        return inconsistent(`${problem}, but it still holds ${count} card${count === 1 ? "" : "s"}.`);
+    }
+    if (g.discardPile.length < 2) {
+        return inconsistent(
+            `${problem} from ${g.discardPile.length} discards, but at least 2 are needed.`
+        );
+    }
+    return g.reshuffles < maxReshuffles ?
+        consistent :
+        inconsistent(`${problem}, but all ${maxReshuffles} reshuffles are used.`);
+}
+
+
 const checkPhase: Check = (g) => {
     const phase = g.phase;
     const player = (id: string): Option<PlayerState> => {
@@ -190,6 +212,11 @@ const checkPhase: Check = (g) => {
                 consistent :
                 inconsistent(`${seat.name} has a draw step for a turn but holds no cards.`);
         }
+        case "Replenishing":
+            if (player(phase.player).isNone) {
+                return unknown(phase.player);
+            }
+            return checkReplenishing(g);
         case "HazardIncoming": {
             const attacker = player(phase.attacker);
             if (attacker.isNone) {
@@ -334,8 +361,9 @@ const checkZones: Check = (g) => {
  * Checks that a game is consistent: it matches its config and variant, the
  * phase and Extension state make sense (a hazard in flight can land, and no
  * team is at the trip distance while the race is on), hands are not too big,
- * zones are legal, the cards are exactly the variant's deck, and only
- * replenishing games have cards out of play.  Never throws, so it is safe on
+ * zones are legal, the cards are exactly the variant's deck, only
+ * replenishing games have cards out of play, and a wait for a reshuffle has
+ * discards to reshuffle and a reshuffle left.  Never throws, so it is safe on
  * decoded (untrusted) games.
  * @param g - The game
  * @returns A successful result, or a failed result describing the first

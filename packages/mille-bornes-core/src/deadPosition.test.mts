@@ -183,7 +183,8 @@ describe("ending a race early", () => {
         const game = stuckGame({ hands: withHand(0, [Card.dist25, Card.dist75]) });
         const { game: ended, events } = play(game, ann, { type: "Drive", card: Card.dist25 });
         expect(events.map((e) => e.type)).toEqual(["DistancePlayed", "RaceEnded"]);
-        expect(resultOf(ended).outcome).toEqual({ kind: "Exhausted", winner: team0, extensionCaller: null });
+        expect(resultOf(ended).outcome)
+        .toEqual({ kind: "Exhausted", winner: team0, extensionCaller: null, cause: "NoPlays" });
         expectEndedEarly(ended);
     });
 
@@ -193,7 +194,8 @@ describe("ending a race early", () => {
         const { game: ended, events } = play(game, ann, { type: "Discard", card: Card.dist25 });
         expect(events.map((e) => e.type)).toEqual(["CardDiscarded", "RaceEnded"]);
         // Both teams are at 950, so the race is a tie.
-        expect(resultOf(ended).outcome).toEqual({ kind: "Exhausted", winner: "Tie", extensionCaller: null });
+        expect(resultOf(ended).outcome)
+        .toEqual({ kind: "Exhausted", winner: "Tie", extensionCaller: null, cause: "NoPlays" });
         expectEndedEarly(ended);
     });
 
@@ -212,7 +214,8 @@ describe("ending a race early", () => {
             hands: withHand(0, [Card.dist25, Card.dist75]),
         });
         const { game: ended } = play(game, ann, { type: "Drive", card: Card.dist25 });
-        expect(resultOf(ended).outcome).toEqual({ kind: "Exhausted", winner: team0, extensionCaller: null });
+        expect(resultOf(ended).outcome)
+        .toEqual({ kind: "Exhausted", winner: team0, extensionCaller: null, cause: "NoPlays" });
         expectEndedEarly(ended);
     });
 
@@ -293,7 +296,8 @@ describe("ending a race early", () => {
         expect(offered.phase.kind).toBe("ExtensionOffer");
         const { game: ended, events } = play(offered, ann, { type: "CallExtension" });
         expect(events.map((e) => e.type)).toEqual(["ExtensionCalled", "RaceEnded"]);
-        expect(resultOf(ended).outcome).toEqual({ kind: "Exhausted", winner: team0, extensionCaller: team0 });
+        expect(resultOf(ended).outcome)
+        .toEqual({ kind: "Exhausted", winner: team0, extensionCaller: team0, cause: "NoPlays" });
         expectEndedEarly(ended);
     });
 
@@ -314,7 +318,8 @@ describe("ending a race early", () => {
             expect(events.map((e) => e.type))
             .toEqual(["DistancePlayed", "TurnStarted", "CardDrawn", "RaceEnded"]);
             expect(ended.drawPile).toEqual([]);
-            expect(resultOf(ended).outcome).toEqual({ kind: "Exhausted", winner: team0, extensionCaller: null });
+            expect(resultOf(ended).outcome)
+            .toEqual({ kind: "Exhausted", winner: team0, extensionCaller: null, cause: "NoPlays" });
             expectEndedEarly(ended);
         });
 

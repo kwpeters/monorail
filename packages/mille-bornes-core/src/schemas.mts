@@ -8,7 +8,9 @@ import {
 } from "./card.mjs";
 import { type PlayerCommand } from "./commands.mjs";
 import { classicDrawOptions, drawOptionsSchema, validateDrawOptions } from "./drawOptions.mjs";
-import { gameLengthSchema, seatSchema, validateGameConfig, type Game } from "./game.mjs";
+import {
+    exhaustedCauseSchema, gameLengthSchema, seatSchema, validateGameConfig, type Game
+} from "./game.mjs";
 import { GameId, TeamIndex } from "./ids.mjs";
 import { checkInvariants } from "./invariants.mjs";
 import { Miles } from "./miles.mjs";
@@ -117,6 +119,8 @@ const raceResultSchema = z.strictObject({
             kind:            z.literal("Exhausted"),
             winner:          z.union([teamIndexSchema, z.literal("Tie")]),
             extensionCaller: teamIndexSchema.nullable(),
+            // Races that ended before the cap existed ran out of plays.
+            cause:           exhaustedCauseSchema.default("NoPlays"),
         }),
     ]),
     scores: capped(z.strictObject({
@@ -182,6 +186,11 @@ const gameSchema: z.ZodType<Game> = z.strictObject({
         }),
         z.strictObject({
             kind:        z.literal("Drawing"),
+            player:      playerIdSchema,
+            replacement: z.boolean(),
+        }),
+        z.strictObject({
+            kind:        z.literal("Replenishing"),
             player:      playerIdSchema,
             replacement: z.boolean(),
         }),

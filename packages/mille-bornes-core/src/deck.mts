@@ -129,19 +129,34 @@ export function createDeck(kind: DeckKind = "Standard"): ShuffledDeck {
 
 
 /**
- * Creates a shuffled deck (Fisher-Yates).
+ * Shuffles cards (Fisher-Yates), such as the discards that replenish the draw
+ * pile.
+ * @param cards - The cards; never changed
+ * @param rand - Returns a number in [0, 1); injected for deterministic tests
+ * @returns A new array holding the same cards in shuffled order
+ */
+export function shuffleCards(
+    cards: ReadonlyArray<Card>,
+    rand: () => number = getRandom
+): ReadonlyArray<Card> {
+    const shuffled = [...cards];
+    for (let i = shuffled.length - 1; i > 0; i--) {
+        // An injected rand may return NaN, a negative number or 1 or more;
+        // clamp the index so the result is always a permutation.
+        const r = rand();
+        const j = r >= 0 ? Math.min(i, Math.floor(r * (i + 1))) : 0;
+        [shuffled[i], shuffled[j]] = [shuffled[j]!, shuffled[i]!];
+    }
+    return shuffled;
+}
+
+
+/**
+ * Creates a shuffled deck (Fisher-Yates, see `shuffleCards()`).
  * @param kind - The kind of deck (default Standard)
  * @param rand - Returns a number in [0, 1); injected for deterministic tests
  * @returns The shuffled deck
  */
 export function shuffleDeck(kind: DeckKind = "Standard", rand: () => number = getRandom): ShuffledDeck {
-    const cards = cardsInStandardOrder(kind);
-    for (let i = cards.length - 1; i > 0; i--) {
-        // An injected rand may return NaN, a negative number or 1 or more;
-        // clamp the index so the result is always a permutation.
-        const r = rand();
-        const j = r >= 0 ? Math.min(i, Math.floor(r * (i + 1))) : 0;
-        [cards[i], cards[j]] = [cards[j]!, cards[i]!];
-    }
-    return cards as unknown as ShuffledDeck;
+    return shuffleCards(cardsInStandardOrder(kind), rand) as unknown as ShuffledDeck;
 }

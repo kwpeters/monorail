@@ -1,6 +1,6 @@
 import { Card, cardSchema } from "./card.mjs";
-import { cardCounts, createDeck, ShuffledDeck, shuffleDeck } from "./deck.mjs";
-import { deckFor } from "./testHelpers.mjs";
+import { cardCounts, createDeck, ShuffledDeck, shuffleCards, shuffleDeck } from "./deck.mjs";
+import { deckFor, deepFreeze, fnv1a32 } from "./testHelpers.mjs";
 
 
 /**
@@ -17,6 +17,11 @@ function seededRand(seed: number): () => number {
         return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
     };
 }
+
+
+// Hashes of shuffleDeck(kind, seededRand(seed)) for Standard then Reduced,
+// seeds 1 to 3, taken before shuffleCards() existed.
+const pinnedDecks = ["ab4f4915", "0e6585eb", "88df0f3b", "b6b071e1", "71f770e7", "b0092035"];
 
 
 function countOf(deck: ReadonlyArray<Card>, card: Card): number {
@@ -175,6 +180,41 @@ describe("deck", () => {
         it("defaults to a standard deck with a default rand", () => {
             const deck = shuffleDeck();
             expect(ShuffledDeck.kind(deck)).toBe("Standard");
+        });
+
+
+        it("gives the same decks as before for the same seeds", () => {
+            const hashes = (["Standard", "Reduced"] as const).flatMap((kind) => [1, 2, 3].map(
+                (seed) => fnv1a32(JSON.stringify(shuffleDeck(kind, seededRand(seed))))
+            ));
+            expect(hashes).toEqual(pinnedDecks);
+        });
+
+    });
+
+
+    describe("shuffleCards()", () => {
+
+        const cards = deepFreeze([Card.dist25, Card.roll, Card.stop, Card.roll, Card.drivingAce]);
+
+
+        it("returns a permutation of the cards", () => {
+            for (const rand of [seededRand(1), seededRand(2), (): number => 1, (): number => NaN]) {
+                const shuffled = shuffleCards(cards, rand);
+                expect([...shuffled].sort()).toEqual([...cards].sort());
+            }
+        });
+
+
+        it("never changes its input", () => {
+            const shuffled = shuffleCards(cards, seededRand(1));
+            expect(shuffled).not.toBe(cards);
+            expect(cards).toEqual([Card.dist25, Card.roll, Card.stop, Card.roll, Card.drivingAce]);
+        });
+
+
+        it("returns an empty list for no cards", () => {
+            expect(shuffleCards([])).toEqual([]);
         });
 
     });

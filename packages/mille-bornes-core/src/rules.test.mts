@@ -117,7 +117,7 @@ describe("rules", () => {
 
 
         it("shows a finished race as Over", () => {
-            const outcome = { kind: "Exhausted", winner: "Tie", extensionCaller: null } as const;
+            const outcome = { kind: "Exhausted", winner: "Tie", extensionCaller: null, cause: "NoPlays" } as const;
             const zones = [newZone(), newZone()];
             const scores = scoreRace(standardScoring, zones, outcome, [Points.zero, Points.zero]);
             const g = buildGame({

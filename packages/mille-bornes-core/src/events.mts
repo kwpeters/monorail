@@ -9,7 +9,8 @@ import { type PlayerId, type TeamIndex } from "./ids.mjs";
  * A public fact about what just happened in a game.  `CardDrawn.card` is the
  * card drawn, or null in a copy shown to someone other than the drawer.
  * `DiscardTaken` is a draw from the discard pile; its card was face up, so
- * every player sees it.
+ * every player sees it.  `DrawPileReplenished` is a reshuffle of `count`
+ * discards into the draw pile.
  */
 export type GameEvent =
     | { readonly type: "RaceDealt"; readonly race: number }
@@ -53,4 +54,5 @@ export type GameEvent =
     | { readonly type: "ExtensionDeclined"; readonly player: PlayerId; readonly team: TeamIndex }
     | { readonly type: "RaceEnded"; readonly result: RaceResult }
     | { readonly type: "GameEnded"; readonly winner: TeamIndex }
-    | { readonly type: "DiscardTaken"; readonly player: PlayerId; readonly card: Card };
+    | { readonly type: "DiscardTaken"; readonly player: PlayerId; readonly card: Card }
+    | { readonly type: "DrawPileReplenished"; readonly count: number };

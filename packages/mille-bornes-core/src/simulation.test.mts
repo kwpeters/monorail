@@ -209,7 +209,10 @@ function anyPlayer(g: Game): fc.Arbitrary<unknown> {
 }
 
 
-/** The players the phase lets act, or everyone when the race is over. */
+/**
+ * The players the phase lets act, or everyone when the race is over or the
+ * draw pile is being replenished (when no player may act).
+ */
 function actors(g: Game): ReadonlyArray<PlayerId> {
     const phase = g.phase;
     const ids = (pred: (p: Game["players"][number]) => boolean): Array<PlayerId> => {
@@ -223,6 +226,7 @@ function actors(g: Game): ReadonlyArray<PlayerId> {
             return ids((p) => p.team === phase.target);
         case "ExtensionOffer":
             return [phase.decider];
+        case "Replenishing":
         case "RaceOver":
         case "GameOver":
             return ids(() => true);

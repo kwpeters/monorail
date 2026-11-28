@@ -42,7 +42,12 @@ function pts(...values: Array<number>): Array<Points> {
 }
 
 
-const exhausted: RaceOutcome = deepFreeze({ kind: "Exhausted", winner: "Tie", extensionCaller: null });
+const exhausted: RaceOutcome = deepFreeze({
+    kind:            "Exhausted",
+    winner:          "Tie",
+    extensionCaller: null,
+    cause:           "NoPlays",
+});
 const allFour: ReadonlyArray<SafetyCard> = [Card.drivingAce, Card.extraTank, Card.punctureProof, Card.rightOfWay];
 const completedZone = zone(repeat(hundred, 10));
 
@@ -118,7 +123,10 @@ const scenarios: ReadonlyArray<Scenario> = [
     {
         name:           "extension exhausted",
         broughtForward: [0, 0],
-        scores:         score([zone([]), zone([])], { kind: "Exhausted", winner: "Tie", extensionCaller: team0 })
+        scores:         score(
+            [zone([]), zone([])],
+            { kind: "Exhausted", winner: "Tie", extensionCaller: team0, cause: "NoPlays" }
+        )
     },
 ];
 
@@ -256,7 +264,7 @@ describe("scoring", () => {
             it("pays the opponent 200 when the cards run out", () => {
                 const scores = score(
                     [zone([]), zone([])],
-                    { kind: "Exhausted", winner: "Tie", extensionCaller: team0 }
+                    { kind: "Exhausted", winner: "Tie", extensionCaller: team0, cause: "NoPlays" }
                 );
                 expect(scores.map((s) => s.extension as number)).toEqual([0, 200]);
             });
@@ -307,9 +315,13 @@ describe("scoring", () => {
 
 
         it("ends a Quick game for the Exhausted winner, and continues on a Tie", () => {
-            expect(resolve("Quick", [0, 0], { kind: "Exhausted", winner: team0, extensionCaller: null }))
+            expect(resolve(
+                "Quick", [0, 0], { kind: "Exhausted", winner: team0, extensionCaller: null, cause: "NoPlays" }
+            ))
             .toEqual({ kind: "GameOver", winner: team0 });
-            expect(resolve("Quick", [0, 0], { kind: "Exhausted", winner: "Tie", extensionCaller: null }))
+            expect(resolve(
+                "Quick", [0, 0], { kind: "Exhausted", winner: "Tie", extensionCaller: null, cause: "NoPlays" }
+            ))
             .toEqual({ kind: "NextRace" });
         });
 

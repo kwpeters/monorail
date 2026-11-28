@@ -95,6 +95,17 @@ function extensionOffer(config: GameConfig = oneOnOne()): Game {
 }
 
 
+/** Ann (2 seats) plays the last card, a 25, and the race ends as Exhausted. */
+function exhaustedRace(): Game {
+    const g = buildGame({
+        config: oneOnOne(),
+        hands:  [[Card.dist25], []],
+        zones:  [rollingAt(Card.dist100), rollingAt(Card.dist200)],
+    });
+    return play(g, ann.id, { type: "Drive", card: Card.dist25 });
+}
+
+
 const validCommands: ReadonlyArray<PlayerCommand> = [
     { type: "Drive", card: Card.dist100 },
     { type: "Attack", card: Card.stop, targetTeam: team2 },
@@ -325,6 +336,39 @@ describe("schemas", () => {
             const decoded = decodeGame(old).throwIfFailed();
             expect(decoded.outOfPlay).toEqual([]);
             expect(decoded.reshuffles).toBe(0);
+        });
+
+
+        it("round-trips a game waiting for a reshuffle", () => {
+            const g = buildGame({
+                config: { ...oneOnOne(), drawOptions: defaultDrawOptions },
+                hands:  [[Card.roll], [Card.roll]],
+                phase:  { kind: "Replenishing", player: bob.id, replacement: true },
+            });
+            expect(roundTrip(g)).toEqual(g);
+        });
+
+
+        it("round-trips the cause of an exhausted race", () => {
+            const ended = exhaustedRace();
+            expect(ended.phase.kind === "RaceOver" && ended.phase.result.outcome)
+            .toEqual({ kind: "Exhausted", winner: team1, extensionCaller: null, cause: "NoPlays" });
+            expect(roundTrip(ended)).toEqual(ended);
+            const cause = ["phase", "result", "outcome", "cause"];
+            const ranOut = decodeGame(withValue(wire(ended), cause, "DeckRanOut")).throwIfFailed();
+            expect(ranOut.phase.kind === "RaceOver" && ranOut.phase.result.outcome.kind === "Exhausted" &&
+                ranOut.phase.result.outcome.cause).toBe("DeckRanOut");
+            expect(decodeGame(withValue(wire(ended), cause, "Bored")).succeeded).toBeFalse();
+        });
+
+
+        it("decodes an old exhausted race without a cause as NoPlays", () => {
+            const json = wire(exhaustedRace());
+            const outcome = ((json.phase as Json).result as Json).outcome as Json;
+            delete outcome.cause;
+            const decoded = decodeGame(json).throwIfFailed();
+            expect(decoded.phase.kind === "RaceOver" && decoded.phase.result.outcome)
+            .toEqual({ kind: "Exhausted", winner: team1, extensionCaller: null, cause: "NoPlays" });
         });
 
 

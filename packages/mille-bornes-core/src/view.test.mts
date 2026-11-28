@@ -46,7 +46,7 @@ function zonesForOffer(teamCount: number, phase: Phase): ReadonlyArray<DrivingZo
 
 
 function raceOverPhase(teamCount: number, winner?: TeamIndex): Phase {
-    const outcome: RaceOutcome = { kind: "Exhausted", winner: "Tie", extensionCaller: null };
+    const outcome: RaceOutcome = { kind: "Exhausted", winner: "Tie", extensionCaller: null, cause: "NoPlays" };
     const zones = Array.from({ length: teamCount }, () => newZone());
     const points = zones.map(() => Points.zero);
     const result = { outcome, scores: scoreRace(standardScoring, zones, outcome, points) };
@@ -165,6 +165,16 @@ function annDrawing(): Game {
         hands:    [[Card.roll, Card.dist75], [Card.dist25]],
         drawPile: [Card.dist100],
         phase:    { kind: "Drawing", player: ann.id, replacement: false },
+    });
+}
+
+
+/** A 2-seat game waiting for the discards to be reshuffled for Ann. */
+function annReplenishing(): Game {
+    return buildGame({
+        config: drawing,
+        hands:  [[Card.roll, Card.dist75], [Card.dist25]],
+        phase:  { kind: "Replenishing", player: ann.id, replacement: true },
     });
 }
 
@@ -337,6 +347,15 @@ describe("view", () => {
         });
 
 
+        it("shows the reshuffle to every player, without the kind of draw", () => {
+            const g = annReplenishing();
+            for (const { seat } of g.players) {
+                expect(view(g, seat.id).phase).withContext(seat.name)
+                .toEqual({ kind: "Replenishing", player: ann.id });
+            }
+        });
+
+
         it("refuses a player who is not in the game", () => {
             expect(viewFor(leakGame(leakPhases[0]!), seatFor("Zed").id).throwIfSucceeded())
             .toEqual({ reason: "NotInGame" });
@@ -378,6 +397,7 @@ describe("view", () => {
                 play(play(annAt625(), ann.id, drive75), ann.id, callExtension),
                 annDrawing(),
                 annDrawingFirst(),
+                annReplenishing(),
             ];
             for (const g of games) {
                 for (const { seat } of g.players) {
@@ -526,6 +546,14 @@ describe("view", () => {
             expect(legalPlays(view(annDrawingFirst(), ann.id))).toEqual([{ type: "Draw" }]);
             for (const g of [annDrawing(), annDrawingFirst()]) {
                 expect(legalPlays(view(g, bob.id))).toEqual([]);
+            }
+        });
+
+
+        it("offers nothing to anyone while the discards are reshuffled", () => {
+            const g = annReplenishing();
+            for (const { seat } of g.players) {
+                expect(legalPlays(view(g, seat.id))).withContext(seat.name).toEqual([]);
             }
         });
 

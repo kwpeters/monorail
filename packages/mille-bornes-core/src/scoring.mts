@@ -37,6 +37,13 @@ export const standardScoring: ScoringRules = {
 };
 
 
+/**
+ * Why a race ended as Exhausted: nobody could do anything but discard, or
+ * the draw pile ran out with every reshuffle used.
+ */
+export type ExhaustedCause = "NoPlays" | "DeckRanOut";
+
+
 /** How a race ended. */
 export type RaceOutcome =
     | {
@@ -49,6 +56,7 @@ export type RaceOutcome =
         readonly kind:            "Exhausted";
         readonly winner:          TeamIndex | "Tie";
         readonly extensionCaller: TeamIndex | null;
+        readonly cause:           ExhaustedCause;
     };
 
 

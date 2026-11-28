@@ -22,13 +22,15 @@ export type PlayerCommand =
 
 
 /**
- * A command issued by the server: a timer expiring, or the next race being
- * dealt from a deck the server shuffled.
+ * A command issued by the server: a timer expiring, the next race being dealt
+ * from a deck the server shuffled, or the draw pile being replenished with
+ * the discards below the top, which the server shuffled.
  */
 export type SystemCommand =
     | { readonly type: "CloseHazardWindow" }
     | { readonly type: "CloseExtensionOffer" }
-    | { readonly type: "StartNextRace"; readonly deck: ShuffledDeck };
+    | { readonly type: "StartNextRace"; readonly deck: ShuffledDeck }
+    | { readonly type: "ReplenishDrawPile"; readonly cards: ReadonlyArray<Card> };
 
 
 /** The result of an accepted command: the new game and what happened. */

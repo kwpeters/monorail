@@ -49,6 +49,7 @@ export interface PlayContext {
             readonly decider:     PlayerId;
             readonly deciderName: PlayerName;
         }
+        | { readonly kind: "Replenishing" }
         | { readonly kind: "Over" };
 }
 
@@ -67,6 +68,8 @@ function contextPhase(
             return phase;
         case "ExtensionOffer":
             return { kind: phase.kind, decider: phase.decider, deciderName: nameOf(phase.decider) };
+        case "Replenishing":
+            return { kind: phase.kind };
         case "RaceOver":
         case "GameOver":
             return { kind: "Over" };
@@ -222,6 +225,8 @@ function checkPhaseAndTurn(ctx: PlayContext, cmd: PlayerCommand): Result<void, R
             return phase.decider === ctx.me ?
                 passed :
                 refuse({ reason: "NotTheCaller", decider: phase.deciderName });
+        // Only the server's ReplenishDrawPile moves the game on.
+        case "Replenishing":
         case "Over":
             return refuse({ reason: "WrongPhase" });
     }
@@ -320,6 +325,7 @@ export function checkPlay(
  * that the safety counters the hazard.  In a draw step only the player may
  * act, and only with Draw, or with DrawFromDiscard when the discard pile is
  * not empty; once the player's turn is under way, both draws are refused.
+ * While the draw pile is replenished, every command is refused.
  * @param ctx - The player's context
  * @param cmd - The command
  * @returns A successful void result, or the reason the command is refused

@@ -9,7 +9,9 @@ import { PlayerId, type GameId, type TeamIndex } from "./ids.mjs";
 import { PlayerName } from "./playerName.mjs";
 import { type Points } from "./points.mjs";
 import { describeRejection } from "./rejection.mjs";
-import { type GameLength, type RaceOutcome, type RaceScore } from "./scoring.mjs";
+import {
+    type ExhaustedCause, type GameLength, type RaceOutcome, type RaceScore
+} from "./scoring.mjs";
 import { type ExtensionState, variantForSeatCount } from "./variant.mjs";
 
 
@@ -24,6 +26,18 @@ const gameLengths = {
 
 /** Schema for a game length (see `GameLength` in scoring.mts). */
 export const gameLengthSchema = z.enum(gameLengths);
+
+
+// `satisfies` fails to compile if this drifts from `ExhaustedCause` either way.
+/* eslint-disable @typescript-eslint/naming-convention */
+const exhaustedCauses = {
+    NoPlays:    "NoPlays",
+    DeckRanOut: "DeckRanOut",
+} as const satisfies { readonly [TKey in ExhaustedCause]: TKey };
+/* eslint-enable @typescript-eslint/naming-convention */
+
+/** Schema for why a race ended as Exhausted (see `ExhaustedCause` in scoring.mts). */
+export const exhaustedCauseSchema = z.enum(exhaustedCauses);
 
 
 /** Schema for who sits in a seat: a person or a robot. */
@@ -159,7 +173,9 @@ export interface RaceResult {
  * What the game is waiting for.  `Drawing` is a draw step, only when drawing
  * from the discard pile is allowed: the player draws from either pile before
  * playing.  `replacement` marks a Coup Fourre's replacement draw, which is
- * followed by the extra turn's own draw step.
+ * followed by the extra turn's own draw step.  `Replenishing` waits for the
+ * server to reshuffle the discards below the top into the empty draw pile
+ * (`ReplenishDrawPile`), so that the player can draw.
  */
 export type Phase =
     | { readonly kind: "Turn"; readonly player: PlayerId }
@@ -172,7 +188,8 @@ export type Phase =
     | { readonly kind: "ExtensionOffer"; readonly decider: PlayerId; readonly team: TeamIndex }
     | { readonly kind: "RaceOver"; readonly result: RaceResult }
     | { readonly kind: "GameOver"; readonly winner: TeamIndex; readonly result: RaceResult }
-    | { readonly kind: "Drawing"; readonly player: PlayerId; readonly replacement: boolean };
+    | { readonly kind: "Drawing"; readonly player: PlayerId; readonly replacement: boolean }
+    | { readonly kind: "Replenishing"; readonly player: PlayerId; readonly replacement: boolean };
 
 
 /**

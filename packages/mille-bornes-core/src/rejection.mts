@@ -46,7 +46,8 @@ export type Rejection =
     | { reason: "DrawFromDiscardNeedsReplenish" }
     | { reason: "MustDrawFirst" }
     | { reason: "AlreadyDrew" }
-    | { reason: "DiscardPileEmpty" };
+    | { reason: "DiscardPileEmpty" }
+    | { reason: "WrongDrawPile" };
 
 
 function formatMiles(miles: Miles): string {
@@ -148,5 +149,7 @@ export function describeRejection(r: Rejection): string {
             return "You have already drawn a card this turn.";
         case "DiscardPileEmpty":
             return "The discard pile is empty. Draw from the draw pile.";
+        case "WrongDrawPile":
+            return "Those cards are not the discard pile.";
     }
 }

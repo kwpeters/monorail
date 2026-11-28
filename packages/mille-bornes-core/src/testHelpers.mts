@@ -340,6 +340,7 @@ export function scoresTheLongWay(finished: Game): Result<ReadonlyArray<RaceScore
         kind:            "Exhausted",
         winner:          leaders.length === 1 ? leaders[0]! : "Tie",
         extensionCaller: finished.extension.kind === "Called" ? finished.extension.caller : null,
+        cause:           "NoPlays",
     };
     return new SucceededResult(
         scoreRace(

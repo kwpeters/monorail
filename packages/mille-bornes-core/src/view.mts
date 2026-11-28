@@ -33,12 +33,14 @@ export interface ViewSeat {
 
 /**
  * What the game is waiting for, as every player sees it.  A hazard in flight
- * is public: everyone saw it played.  `reveal` (every seat's kind, in turn
- * order) exists only once the game is over.
+ * is public: everyone saw it played.  `Replenishing` names the player who
+ * will draw once the discards are reshuffled.  `reveal` (every seat's kind,
+ * in turn order) exists only once the game is over.
  */
 export type ViewPhase =
     | { readonly kind: "Turn"; readonly player: PlayerId }
     | { readonly kind: "Drawing"; readonly player: PlayerId; readonly replacement: boolean }
+    | { readonly kind: "Replenishing"; readonly player: PlayerId }
     | {
         readonly kind:     "HazardIncoming";
         readonly attacker: PlayerId;
@@ -99,6 +101,8 @@ function viewPhase(g: Game): ViewPhase {
             return { kind: phase.kind, player: phase.player };
         case "Drawing":
             return { kind: phase.kind, player: phase.player, replacement: phase.replacement };
+        case "Replenishing":
+            return { kind: phase.kind, player: phase.player };
         case "HazardIncoming":
             return {
                 kind:     phase.kind,

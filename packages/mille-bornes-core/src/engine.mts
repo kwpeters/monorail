@@ -4,6 +4,7 @@ import { cardSchema, safetyFor, type Card, type SafetyCard } from "./card.mjs";
 import { type Applied, type PlayerCommand, type SystemCommand } from "./commands.mjs";
 import { isDeadPosition } from "./deadPosition.mjs";
 import { ShuffledDeck } from "./deck.mjs";
+import { maxReshuffles } from "./drawOptions.mjs";
 import { hasSafety, landHazard, newZone, zoneMiles, type ZoneChange } from "./drivingZone.mjs";
 import { type GameEvent } from "./events.mjs";
 import {
@@ -13,7 +14,9 @@ import { type PlayerId, type TeamIndex } from "./ids.mjs";
 import { Points } from "./points.mjs";
 import { describeRejection, type Rejection } from "./rejection.mjs";
 import { checkPlay, contextFromGame } from "./rules.mjs";
-import { resolveRace, scoreRace, standardScoring, type RaceOutcome } from "./scoring.mjs";
+import {
+    resolveRace, scoreRace, standardScoring, type ExhaustedCause, type RaceOutcome
+} from "./scoring.mjs";
 import {
     initialExtension, tripDistance, variantForSeatCount, type ExtensionState
 } from "./variant.mjs";
@@ -29,13 +32,38 @@ function withCard(g: Game, index: number, card: Card): ReadonlyArray<PlayerState
 }
 
 
-// The player draws the top card of the draw pile, unless it is empty.
-function drawCard(g: Game, index: number, events: ReadonlyArray<GameEvent>): Applied {
+// Whether a draw from the empty draw pile must wait for the discards below
+// the top to be reshuffled into it (phase Replenishing).
+function mustReshuffle(g: Game): boolean {
+    return g.config.drawOptions.replenish && g.drawPile.length === 0 &&
+        g.discardPile.length >= 2 && g.reshuffles < maxReshuffles;
+}
+
+
+// Whether the draw pile has run out for good: it is empty and every reshuffle
+// is used.
+function deckRanOut(g: Game): boolean {
+    return g.config.drawOptions.replenish && g.drawPile.length === 0 &&
+        g.reshuffles >= maxReshuffles;
+}
+
+
+// The player draws the top card of the draw pile.  When it is empty, the game
+// waits in phase Replenishing for a reshuffle (see `mustReshuffle()`), or no
+// card is drawn.  `replacement` marks a Coup Fourre's replacement draw.
+function drawCard(
+    g: Game,
+    index: number,
+    events: ReadonlyArray<GameEvent>,
+    replacement: boolean
+): Applied {
     const player = g.players[index]!.seat.id;
     const [top, ...drawPile] = g.drawPile;
     const drawn = Option.fromNullable(top);
     if (drawn.isNone) {
-        return { game: g, events };
+        return mustReshuffle(g) ?
+            { game: { ...g, phase: { kind: "Replenishing", player, replacement } }, events } :
+            { game: g, events };
     }
     const card = drawn.value;
     return {
@@ -76,17 +104,26 @@ function hasDrawStep(g: Game): boolean {
 }
 
 
+// After a turn's automatic draw: when it took the last card and left a dead
+// position (see `isDeadPosition()`), the race ends at once as Exhausted, so
+// nobody has to make a pointless discard.  A draw that waits for a reshuffle
+// goes on.
+function endIfDead(drawn: Applied): Applied {
+    return drawn.game.phase.kind !== "Replenishing" && isDeadPosition(drawn.game) ?
+        finishRace(drawn.game, exhausted(drawn.game, "NoPlays"), drawn.events) :
+        drawn;
+}
+
+
 /**
  * Starts a player's turn.  With a draw step (see `hasDrawStep()`) the game
  * waits in phase Drawing for the player to choose a pile.  Otherwise the
- * player draws the top card of the draw pile, unless it is empty; when that
- * draw takes the last card and leaves a dead position (see
- * `isDeadPosition()`), the race ends at once as Exhausted, so nobody has to
- * make a pointless discard.
+ * player draws (see `drawCard()`), and the race may end (see `endIfDead()`).
  * @param g - The game
  * @param index - The index in `g.players` of the player whose turn starts
  * @param events - The events so far; the new ones are appended
- * @returns The game on the player's turn, or the finished race, and the events
+ * @returns The game on the player's turn (or waiting for a reshuffle), or the
+ * finished race, and the events
  */
 function startTurn(g: Game, index: number, events: ReadonlyArray<GameEvent>): Applied {
     const player = g.players[index]!.seat.id;
@@ -97,10 +134,8 @@ function startTurn(g: Game, index: number, events: ReadonlyArray<GameEvent>): Ap
             events: [...events, started],
         };
     }
-    const drawn = drawCard({ ...g, phase: { kind: "Turn", player } }, index, [...events, started]);
-    return isDeadPosition(drawn.game) ?
-        finishRace(drawn.game, exhausted(drawn.game), drawn.events) :
-        drawn;
+    const turn: Game = { ...g, phase: { kind: "Turn", player } };
+    return endIfDead(drawCard(turn, index, [...events, started], false));
 }
 
 
@@ -138,7 +173,7 @@ function extensionCaller(e: ExtensionState): Option<TeamIndex> {
 }
 
 
-function exhausted(g: Game): RaceOutcome {
+function exhausted(g: Game, cause: ExhaustedCause): RaceOutcome {
     const miles = g.teams.map((t) => zoneMiles(t.zone));
     const best = Math.max(...miles);
     const leaders = miles.flatMap((m, t) => m === best ? [t as TeamIndex] : []);
@@ -146,6 +181,7 @@ function exhausted(g: Game): RaceOutcome {
         kind:            "Exhausted",
         winner:          leaders.length === 1 ? leaders[0]! : "Tie",
         extensionCaller: extensionCaller(g.extension).toNullable(null),
+        cause,
     };
 }
 
@@ -183,10 +219,11 @@ function finishRace(
 
 /**
  * Starts the turn of the next player who holds cards, or ends the race as
- * Exhausted when nobody does or when the race is dead (see
- * `isDeadPosition()`: the draw pile is empty and nobody can do anything but
- * discard).  When there is no draw step, `startTurn()` runs the same check
- * again after its draw.
+ * Exhausted: with cause NoPlays when nobody holds cards or the race is dead
+ * (see `isDeadPosition()`: the draw pile is empty and nobody can do anything
+ * but discard), else with cause DeckRanOut when the draw pile is empty and
+ * every reshuffle is used.  When there is no draw step, `startTurn()` runs
+ * the dead check again after its draw.
  * @param g - The game
  * @param from - The index in `g.players` to start looking from (inclusive)
  * @param events - The events so far; the new ones are appended
@@ -194,8 +231,11 @@ function finishRace(
  */
 function nextTurn(g: Game, from: number, events: ReadonlyArray<GameEvent>): Applied {
     const next = nextPlayerWithCards(g, from);
-    return next.isNone || isDeadPosition(g) ?
-        finishRace(g, exhausted(g), events) :
+    if (next.isNone || isDeadPosition(g)) {
+        return finishRace(g, exhausted(g, "NoPlays"), events);
+    }
+    return deckRanOut(g) ?
+        finishRace(g, exhausted(g, "DeckRanOut"), events) :
         startTurn(g, next.value, events);
 }
 
@@ -351,6 +391,11 @@ function coupFourre(
         phase:   { kind: "Turn", player: seat.id },
     };
     const played: GameEvent = { type: "CoupFourrePlayed", player: seat.id, card, team, hazard };
+    // With the deck run out there is no replacement draw: nextTurn() ends the
+    // race.
+    if (deckRanOut(game)) {
+        return new SucceededResult(nextTurn(game, index, [played]));
+    }
     if (hasDrawStep(game)) {
         return new SucceededResult({
             game:   { ...game, phase: { kind: "Drawing", player: seat.id, replacement: true } },
@@ -359,21 +404,30 @@ function coupFourre(
     }
     // The replacement draw; the extra turn (with its own draw) follows, like
     // any safety, unless the player has no cards left.
-    const drawn = drawCard(game, index, [played]);
-    return new SucceededResult(nextTurn(drawn.game, index, drawn.events));
+    return new SucceededResult(afterDraw(drawCard(game, index, [played], true), index, true));
 }
 
 
-// Ends a draw step with a draw from the chosen pile.  A turn's draw goes on
-// to the turn; a Coup Fourre's replacement draw starts the extra turn, which
-// has its own draw step.
+// Goes on after a draw: a draw that waits for a reshuffle waits; a Coup
+// Fourre's replacement draw starts the extra turn, which has its own draw;
+// any other draw goes on to the player's turn.
+function afterDraw(drawn: Applied, index: number, replacement: boolean): Applied {
+    if (drawn.game.phase.kind === "Replenishing") {
+        return drawn;
+    }
+    if (replacement) {
+        return nextTurn(drawn.game, index, drawn.events);
+    }
+    const player = drawn.game.players[index]!.seat.id;
+    return { game: { ...drawn.game, phase: { kind: "Turn", player } }, events: drawn.events };
+}
+
+
+// Ends a draw step with a draw from the chosen pile.
 function drawFrom(g: Game, index: number, discard: boolean): Applied {
-    const player = g.players[index]!.seat.id;
     const replacement = g.phase.kind === "Drawing" && g.phase.replacement;
-    const drawn = discard ? takeDiscard(g, index) : drawCard(g, index, []);
-    return replacement ?
-        nextTurn(drawn.game, index, drawn.events) :
-        { game: { ...drawn.game, phase: { kind: "Turn", player } }, events: drawn.events };
+    const drawn = discard ? takeDiscard(g, index) : drawCard(g, index, [], replacement);
+    return afterDraw(drawn, index, replacement);
 }
 
 
@@ -387,7 +441,8 @@ function drawFrom(g: Game, index: number, discard: boolean): Applied {
  * HazardPlayed then HazardLanded.
  * CallExtension and DeclineExtension resolve an Extension offer.  Draw and
  * DrawFromDiscard end a draw step with the top card of the draw pile (event
- * CardDrawn) or of the discard pile (event DiscardTaken).
+ * CardDrawn) or of the discard pile (event DiscardTaken).  A draw from an
+ * empty draw pile may wait in phase Replenishing (see `applySystemCommand()`).
  * @param g - The game
  * @param by - The player issuing the command
  * @param cmd - The command
@@ -455,6 +510,7 @@ const systemTypes: Readonly<Record<SystemCommand["type"], true>> = {
     CloseHazardWindow:   true,
     CloseExtensionOffer: true,
     StartNextRace:       true,
+    ReplenishDrawPile:   true,
 };
 /* eslint-enable @typescript-eslint/naming-convention */
 
@@ -475,18 +531,72 @@ function isSystemCommand(cmd: unknown): boolean {
  * wrong kind for the variant.
  */
 function startNextRace(g: Game, deck: unknown): Result<Applied, Rejection> {
-    // The length first, so a huge or sparse array is never walked.
-    if (!Array.isArray(deck) || deck.length > maxDeckSize ||
-        !deck.every((c) => cardSchema.safeParse(c).success)) {
+    if (!isCardList(deck)) {
         return new FailedResult({ reason: "MalformedCommand" });
     }
     if (g.phase.kind !== "RaceOver") {
         return new FailedResult({ reason: "WrongPhase" });
     }
     // tryCreate() copies the cards, so the game never shares the caller's array.
-    return ShuffledDeck.tryCreate(deck as ReadonlyArray<Card>)
+    return ShuffledDeck.tryCreate(deck)
     .mapError((): Rejection => ({ reason: "WrongDeck" }))
     .bind((valid) => dealRace(g.config, g.players, g.teams, valid, g.raceNumber + 1));
+}
+
+
+// Whether an untrusted value is an array of at most 106 valid cards.  The
+// length is checked first, so a huge or sparse array is never walked.
+function isCardList(cards: unknown): cards is ReadonlyArray<Card> {
+    return Array.isArray(cards) && cards.length <= maxDeckSize &&
+        cards.every((c) => cardSchema.safeParse(c).success);
+}
+
+
+// Whether two lists hold the same cards, in any order.
+function sameCards(a: ReadonlyArray<Card>, b: ReadonlyArray<Card>): boolean {
+    const count = (cards: ReadonlyArray<Card>, card: Card): number => {
+        return cards.filter((c) => c === card).length;
+    };
+    return a.length === b.length && cardSchema.options.every((card) => count(a, card) === count(b, card));
+}
+
+
+/**
+ * Replenishes the empty draw pile with the discards below the top, in the
+ * order given (the server shuffled them), then makes the draw that waited for
+ * it, which goes on as that draw would have.  The shape is checked first (an
+ * array of at most 106 valid cards, else MalformedCommand), then the phase
+ * (WrongPhase unless Replenishing), then the cards: anything but exactly the
+ * discards below the top, in any order, is WrongDrawPile.  The top discard
+ * stays on the discard pile.
+ */
+function replenishDrawPile(g: Game, cards: unknown): Result<Applied, Rejection> {
+    if (!isCardList(cards)) {
+        return new FailedResult({ reason: "MalformedCommand" });
+    }
+    const phase = g.phase;
+    if (phase.kind !== "Replenishing") {
+        return new FailedResult({ reason: "WrongPhase" });
+    }
+    if (!sameCards(cards, g.discardPile.slice(0, -1))) {
+        return new FailedResult({ reason: "WrongDrawPile" });
+    }
+    const { player, replacement } = phase;
+    const index = g.players.findIndex((p) => p.seat.id === player);
+    const refilled: Game = {
+        ...g,
+        // A copy, so the game never shares the caller's array.
+        drawPile:    [...cards],
+        discardPile: g.discardPile.slice(-1),
+        reshuffles:  g.reshuffles + 1,
+        phase:       { kind: "Turn", player },
+    };
+    const replenished: GameEvent = { type: "DrawPileReplenished", count: cards.length };
+    const drawn = afterDraw(drawCard(refilled, index, [replenished], replacement), index, replacement);
+    // Without a draw step, a turn's draw was the automatic one of startTurn().
+    return new SucceededResult(
+        replacement || g.config.drawOptions.drawFromDiscard ? drawn : endIfDead(drawn)
+    );
 }
 
 
@@ -496,16 +606,19 @@ function startNextRace(g: Game, deck: unknown): Result<Applied, Rejection> {
  * moves play on.  CloseExtensionOffer (the timeout) declines Extension.
  * StartNextRace deals the next race from the given deck (see `dealRace()`):
  * only in phase RaceOver, so the scoreboard stays up until the server asks
- * for the next race.
+ * for the next race.  ReplenishDrawPile answers phase Replenishing with the
+ * discards below the top, shuffled, and makes the draw that waited for them.
  * @param g - The game
  * @param cmd - The command
  * @returns The new game and its events, or the reason the command is refused:
  * MalformedCommand for anything that is not a system command (or a
- * StartNextRace whose deck is not an array of at most 106 valid cards),
- * NoWindowOpen for a CloseHazardWindow with no hazard in flight,
- * NoExtensionOffer for a CloseExtensionOffer with no offer open, WrongPhase
- * for a StartNextRace outside RaceOver, WrongDeck for a StartNextRace whose
- * deck is not a whole deck of the variant's kind
+ * StartNextRace or ReplenishDrawPile whose cards are not an array of at most
+ * 106 valid cards), NoWindowOpen for a CloseHazardWindow with no hazard in
+ * flight, NoExtensionOffer for a CloseExtensionOffer with no offer open,
+ * WrongPhase for a StartNextRace outside RaceOver or a ReplenishDrawPile
+ * outside Replenishing, WrongDeck for a StartNextRace whose deck is not a
+ * whole deck of the variant's kind, WrongDrawPile for a ReplenishDrawPile
+ * whose cards are not the discards below the top
  */
 export function applySystemCommand(g: Game, cmd: SystemCommand): Result<Applied, Rejection> {
     if (!isSystemCommand(cmd)) {
@@ -518,6 +631,8 @@ export function applySystemCommand(g: Game, cmd: SystemCommand): Result<Applied,
             return decideExtension(g, false);
         case "StartNextRace":
             return startNextRace(g, cmd.deck);
+        case "ReplenishDrawPile":
+            return replenishDrawPile(g, cmd.cards);
     }
 }
 
