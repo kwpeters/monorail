@@ -18,6 +18,45 @@ Every new rule is keyed on `config.drawOptions`, and the classic code paths stay
 **Spec:** `plans/2026-11-24_mille-bornes-2/design.md`, section "Draw options: replenish and draw from discard", and `rules.md`, "Draw options".
 The owner's decisions are in the spec; the author's calls are listed there and can be vetoed.
 
+## Progress
+
+All tasks are done.
+Status is `done (<short commit hashes>)`;
+the hashes are the task's own commit and its main fix commits.
+
+| Task                                                          | Status                                                      |
+| ------------------------------------------------------------- | ----------------------------------------------------------- |
+| Task 1: Pin classic replays                                   | done (7877571)                                              |
+| Task 2: Draw options in the config and the lobby model        | done (44e9319, d57b249)                                     |
+| Task 3: Out-of-play pile, reshuffle count, and Delayed Action | done (51a2901, 99f93d2)                                     |
+| Task 4: Draw step and discard-top draws                       | done (80b6917, c084410, d5c7292)                            |
+| Task 5: Reshuffle and the cap                                 | done (f27e6d1, d83147f)                                     |
+| Task 6: Generalized early end                                 | done (11fabce, fdf16e7)                                     |
+| Task 7: Robot draw choice, driver, simulation, and soak       | done (df00424)                                              |
+| Task 8: Options at game creation, and old snapshots           | done (14f92e7)                                              |
+| Task 9: Table timers for the draw step and the reshuffle      | done (e6ee75e)                                              |
+| Task 10: Scripted client, server end-to-end, and README       | done (c7c3d9a)                                              |
+| Task 11: Create form, waiting room, and lobby list            | done (0916b8b)                                              |
+| Task 12: Drawing on the table                                 | done (509f113, 28764b9)                                     |
+| Task 13: New events on the table                              | done (6d6f8ac)                                              |
+| Task 14: Web end-to-end                                       | done (ae2b1fd, 29abdf2, 6617de1)                            |
+| Task 14a: Robot discards avoid feeding the next player        | done (0ebb726)                                              |
+| Task 15: Full gate, benchmark, and notes                      | done (d6a13df, 0861264, 07fb245, 05c7240)                   |
+| Final review fixes                                            | done (e2aadc5, b0a0d9f, 20b191b, 027e930, 459ebad, ceb1495) |
+
+Status backfilled from the git history on 2026-11-29; steps are ticked to match.
+
+**Resuming.**
+Run `git log --oneline` and look for the commit messages given in each task's last step;
+a task whose commit exists is done.
+
+**Deviations from the plan.**
+
+- Task 14a was added to the plan after Task 7 (`3d99f43`) and executed after Task 14.
+- Task 15's gate, soak and end-to-end steps leave no commit of their own:
+  the benchmark numbers are in the carry-over notes (`027e930`),
+  and the README and notes are in `05c7240`.
+
 ## Global Constraints
 
 - Follow `AGENTS.md` and `.editorconfig`:
@@ -99,16 +138,16 @@ The owner's decisions are in the spec; the author's calls are listed there and c
 **Interfaces:**
 - Produces: `function fnv1a32(s: string): string` in `testHelpers.mts` (8 lowercase hex digits).
 
-- [ ] **Step 1: Write the test on the unchanged code.**
+- [x] **Step 1: Write the test on the unchanged code.**
   `describe("classic replay")`, test `"replays seeded classic games exactly as before"`.
   For each layout (`oneOnOne`, `threeSolo`, `twoByTwo`, `threeByTwo`), each policy (`Bot`, `Random`) and seeds 1 to 5, play `playGame(config, seededRandom(seed), undefined, { policy, onStep, onApplied })` with length `Short`.
   Fold every state and every applied command and its events into one running hash per run
   (`fnv1a32(previousHash + JSON.stringify(value, dropNew))`, so no long string is kept),
   where `dropNew` is a replacer that drops the keys `outOfPlay`, `reshuffles`, `drawOptions` and `cause`.
   Expect the final hash, and the step count, to equal a table keyed by the run's label.
-- [ ] **Step 2: Record.**
+- [x] **Step 2: Record.**
   Run it with an empty table; it fails and prints the actual table; paste that table into the test, and run it again to see it pass.
-- [ ] **Step 3: Commit** (`test(core): pin seeded classic replays`).
+- [x] **Step 3: Commit** (`test(core): pin seeded classic replays`).
 
 ### Task 2: Draw options in the config and the lobby model
 
@@ -140,13 +179,13 @@ The owner's decisions are in the spec; the author's calls are listed there and c
   `fullGameOf()` and the other config helpers in `testHelpers.mts` set `classicDrawOptions`;
   add `withDrawOptions(config: GameConfig, o: DrawOptions): GameConfig`.
 
-- [ ] **Step 1: Write failing tests.**
+- [x] **Step 1: Write failing tests.**
   - `validateDrawOptions`: the three valid combinations succeed; `drawFromDiscard` without `replenish` fails with `DrawFromDiscardNeedsReplenish`.
   - `setDrawOption`: turning `drawFromDiscard` on turns `replenish` on; turning `replenish` off turns `drawFromDiscard` off; the other two changes touch one key only.
   - `validateGameConfig` refuses a config with the invalid link, and the message is the rejection's text.
   - `createPending` stores the options; `readiness` copies them; `pendingViewFor` and `pendingSummary` show them to every viewer.
   - `decodeGame` and `decodePendingGame`: JSON without `drawOptions` decodes with `classicDrawOptions`; JSON with the invalid link is refused.
-- [ ] **Step 2: Run, expect FAIL. Step 3: Implement. Step 4: Run the core suite (Task 1's replay included), expect PASS; commit** (`feat(core): draw options in the game config and the lobby`).
+- [x] **Step 2: Run, expect FAIL. Step 3: Implement. Step 4: Run the core suite (Task 1's replay included), expect PASS; commit** (`feat(core): draw options in the game config and the lobby`).
 
 ### Task 3: Out-of-play pile, reshuffle count, and Delayed Action
 
@@ -174,7 +213,7 @@ The owner's decisions are in the spec; the author's calls are listed there and c
   and `reshuffles` is a whole number from 0 to `maxReshuffles`.
   The schema uses `.default([])` and `.default(0)`.
 
-- [ ] **Step 1: Write failing tests.**
+- [x] **Step 1: Write failing tests.**
   - With `replenish` on: a Roll, a remedy (with its hazard), End of Speed Limit (with the Speed Limit), a safety that cancels a hazard, and Right of Way clearing a speed limit all leave `discardPile` unchanged and add the cleared cards to `outOfPlay`.
     A Coup Fourre puts the countered hazard out of play, and a Discard goes to `discardPile`.
   - In classic mode, the same plays still feed `discardPile` (the existing tests stay as they are).
@@ -184,7 +223,7 @@ The owner's decisions are in the spec; the author's calls are listed there and c
     a distance card out of play is refused;
     `reshuffles` of 3 or 1.5 is refused.
   - `decodeGame` of JSON without `outOfPlay` and `reshuffles` gives `[]` and 0.
-- [ ] **Step 2: Run, expect FAIL. Step 3: Implement. Step 4: Run, expect PASS (Task 1 included); commit** (`feat(core): out-of-play pile and no Delayed Action with replenish`).
+- [x] **Step 2: Run, expect FAIL. Step 3: Implement. Step 4: Run, expect PASS (Task 1 included); commit** (`feat(core): out-of-play pile and no Delayed Action with replenish`).
 
 ### Task 4: Draw step and discard-top draws
 
@@ -220,7 +259,7 @@ The owner's decisions are in the spec; the author's calls are listed there and c
   - Invariant: `Drawing` needs `drawFromDiscard` on, and a hand of at most 6 cards
     (at least 1 unless `replacement`, which follows a Coup Fourre and may be 0).
 
-- [ ] **Step 1: Write failing tests** (engine, `describe("draw step")`; rules; view):
+- [x] **Step 1: Write failing tests** (engine, `describe("draw step")`; rules; view):
   - `"starts a turn with a draw step and no draw when drawing from the discard pile is allowed"`: events end `TurnStarted`; the hand still has 6 cards; the phase is `Drawing` with `replacement` false.
   - `"refuses every other command in a draw step"`: Drive, Remedy, PlaySafety, Attack and Discard by the player get `MustDrawFirst`; any command by another player gets `NotYourTurn`.
   - `"draws the top of the draw pile on Draw and hides it from the other players"`: 7 cards and `Turn`; `eventsFor(other)` has `card: null`.
@@ -232,7 +271,7 @@ The owner's decisions are in the spec; the author's calls are listed there and c
   - `legalPlays` in the player's draw step is exactly `[Draw, DrawFromDiscard]`, or `[Draw]` with an empty discard pile, and empty for every other player.
   - Schemas: `decodeGame(encodeGame(g))` round-trips a game in `Drawing`;
     `playerCommandSchema` accepts both new commands and refuses `{ type: "Draw", card: "roll" }`.
-- [ ] **Step 2: Run, expect FAIL. Step 3: Implement. Step 4: Run, expect PASS (Task 1 included); commit** (`feat(core): draw step with a choice of pile`).
+- [x] **Step 2: Run, expect FAIL. Step 3: Implement. Step 4: Run, expect PASS (Task 1 included); commit** (`feat(core): draw step with a choice of pile`).
 
 ### Task 5: Reshuffle and the cap
 
@@ -276,7 +315,7 @@ The owner's decisions are in the spec; the author's calls are listed there and c
   - Every other end of an exhausted race has the cause `NoPlays`.
   - Invariant for `Replenishing`: `replenish` is on, the draw pile is empty, the discard pile holds at least 2 cards, and `reshuffles < maxReshuffles`.
 
-- [ ] **Step 1: Write failing tests.**
+- [x] **Step 1: Write failing tests.**
   - `shuffleDeck` gives the same deck as before for seeds 1 to 3 (the Task 1 replays also cover it); `shuffleCards` returns a permutation and never mutates its input.
   - `"enters Replenishing when Draw finds the draw pile empty"` (5 discards; `drawFromDiscard` on).
   - `"replenishes from every discard but the top, which stays, then draws"`:
@@ -295,7 +334,7 @@ The owner's decisions are in the spec; the author's calls are listed there and c
   - `"resumes the extra turn after a replacement draw that needed a reshuffle"`:
     `Replenishing` with `replacement: true`, then `ReplenishDrawPile`, gives `DrawPileReplenished`, `CardDrawn`, `TurnStarted`, and `Drawing` for the same player.
   - Old JSON whose `Exhausted` outcome has no `cause` decodes with `NoPlays`.
-- [ ] **Step 2: Run, expect FAIL. Step 3: Implement. Step 4: Run, expect PASS (Task 1 included); commit** (`feat(core): lazy reshuffle of the discard pile, capped at 2 per race`).
+- [x] **Step 2: Run, expect FAIL. Step 3: Implement. Step 4: Run, expect PASS (Task 1 included); commit** (`feat(core): lazy reshuffle of the discard pile, capped at 2 per race`).
 
 ### Task 6: Generalized early end
 
@@ -311,7 +350,7 @@ The owner's decisions are in the spec; the author's calls are listed there and c
     The out-of-play pile is not looked at.
   - `nextTurn()` calls it as today; the call after a draw in `startTurn()` stays classic-only, because a draw changes nothing that is in circulation.
 
-- [ ] **Step 1: Write failing tests** (`twoByTwo()` with `replenish` on, `unplaced: "OutOfPlay"`):
+- [x] **Step 1: Write failing tests** (`twoByTwo()` with `replenish` on, `unplaced: "OutOfPlay"`):
   - `"is true when every team is at 975 and all ten 25s are played"`:
     team 0 drives 5×25, 2×200, 4×100 and 50, with Right of Way and Extra Tank;
     team 1 drives 5×25, 2×200, 4×100 and 50, with Puncture Proof and Driving Ace; both are rolling.
@@ -320,7 +359,7 @@ The owner's decisions are in the spec; the author's calls are listed there and c
   - `"does not count the out-of-play pile"`: the dead position with every hazard out of play stays true.
   - `"keeps the classic check in classic mode"`: the dead position with a non-empty draw pile is false (all existing tests stay unchanged).
   - Engine: `"ends the race with cause NoPlays at the turn start that finds nothing playable"` (replenish on).
-- [ ] **Step 2: Run, expect FAIL. Step 3: Implement. Step 4: Run, expect PASS (Task 1 included); commit** (`feat(core): early end when no card in circulation can ever be played`).
+- [x] **Step 2: Run, expect FAIL. Step 3: Implement. Step 4: Run, expect PASS (Task 1 included); commit** (`feat(core): early end when no card in circulation can ever be played`).
 
 ### Task 7: Robot draw choice, driver, simulation, and soak
 
@@ -338,7 +377,7 @@ The owner's decisions are in the spec; the author's calls are listed there and c
     The `Random` policy picks uniformly among the legal plays, so it picks either pile.
   - `soak.mts` takes an optional second argument `draw-options`: it plays with `defaultDrawOptions`, times `isDeadPosition` at every `Turn` or `Drawing` state with `performance.now()`, and prints `dead check: mean <µs>, max <µs> over <n> states`.
 
-- [ ] **Step 1: Write failing tests.**
+- [x] **Step 1: Write failing tests.**
   - Bot (`describe("in a draw step")`):
     - takes Spare Tire on a Flat Tire;
     - takes End of Speed Limit when speed limited;
@@ -354,7 +393,7 @@ The owner's decisions are in the spec; the author's calls are listed there and c
     - `"ends a race for NoPlays only when no player holds a play other than a Discard"`:
       an independent check with `legalPlays` on every player's view, as the classic check does.
     - `"never leaves a draw step without a draw"`: every `Drawing` state is followed by `CardDrawn`, `DiscardTaken`, `DrawPileReplenished`, `RaceEnded`, or a `Turn` with nothing drawn when the draw pile was empty.
-- [ ] **Step 2: Run, expect FAIL. Step 3: Implement. Step 4: Run the core suite, expect PASS; `npm run soak -w @repo/mille-bornes-core -- 2000` and `-- 500 draw-options` report 0 failed; build core; commit** (`feat(core): robots choose a pile, and simulations cover the draw options`).
+- [x] **Step 2: Run, expect FAIL. Step 3: Implement. Step 4: Run the core suite, expect PASS; `npm run soak -w @repo/mille-bornes-core -- 2000` and `-- 500 draw-options` report 0 failed; build core; commit** (`feat(core): robots choose a pile, and simulations cover the draw options`).
 
 ## Stage 2: Server
 
@@ -375,11 +414,11 @@ The owner's decisions are in the spec; the author's calls are listed there and c
   ```
   The hub test harness and the other tests that create games pass `classicDrawOptions`, unless the test is about the options.
 
-- [ ] **Step 1: Write failing tests.**
+- [x] **Step 1: Write failing tests.**
   - Hub: `"refuses drawing from the discard pile without replenishing"` (plain message, nothing saved); `"keeps the options in the waiting room and in the started game's config"`.
   - Router: `"opens a game with both options on when no options are sent"`; `"shows each game's draw options in the lobby list"`.
   - Snapshot store: `"loads a pending game and a running game saved without draw options in classic mode"` (write the files with the new keys removed).
-- [ ] **Step 2: Run, expect FAIL. Step 3: Implement. Step 4: Run, expect PASS; commit** (`feat(game-server): choose the draw options when creating a game`).
+- [x] **Step 2: Run, expect FAIL. Step 3: Implement. Step 4: Run, expect PASS; commit** (`feat(game-server): choose the draw options when creating a game`).
 
 ### Task 9: Table timers for the draw step and the reshuffle
 
@@ -393,13 +432,13 @@ The owner's decisions are in the spec; the author's calls are listed there and c
     `Drawing` calls `robotTurn(g)` with the draw delay, half the usual range (no timer for a human: there is no turn timer);
     `Replenishing` schedules `after("Replenish", 0, ...)` with `ReplenishDrawPile` with `shuffleCards(g.discardPile.slice(0, -1), this._opts.rand)`.
 
-- [ ] **Step 1: Write failing tests** (fake clock):
+- [x] **Step 1: Write failing tests** (fake clock):
   - `"lets a robot draw in a draw step after half its usual delay range"`.
   - `"schedules nothing for a human in a draw step"`.
   - `"replenishes the draw pile right away and shows no countdown"`: `timer()` is none; after 0 ms the update's events start with `DrawPileReplenished`.
   - `"replenishes again after a restore in Replenishing"`.
   - `"fires the stuck guard when ReplenishDrawPile is refused"` (with the `applySystem` hook).
-- [ ] **Step 2: Run, expect FAIL. Step 3: Implement. Step 4: Run, expect PASS; commit** (`feat(game-server): timers for the draw step and the reshuffle`).
+- [x] **Step 2: Run, expect FAIL. Step 3: Implement. Step 4: Run, expect PASS; commit** (`feat(game-server): timers for the draw step and the reshuffle`).
 
 ### Task 10: Scripted client, server end-to-end, and README
 
@@ -411,14 +450,14 @@ The owner's decisions are in the spec; the author's calls are listed there and c
   It sends `{ drawOptions }` when given, else no input.
   `autoPlay` needs no change: `chooseCommand` already answers a draw step.
 
-- [ ] **Step 1: Write failing tests.**
+- [x] **Step 1: Write failing tests.**
   - The existing whole-game run now uses the default options; also run the same game with `classicDrawOptions`.
   - The leak check:
     another player's `CardDrawn` has `card: null` (as now);
     every player sees a `DiscardTaken` with its card, equal to the `discardTop` of that player's previous view;
     and in the default-options run at least one `Drawing` phase was seen.
-- [ ] **Step 2: Run, expect FAIL. Step 3: Implement**; update the README's `lobby.createGame` row (input `{ drawOptions }`, optional, default both on) and its timings section (`Replenish` is immediate and not a visible countdown).
-- [ ] **Step 4: Run, expect PASS; build the server; commit** (`test(game-server): scripted games with and without the draw options`).
+- [x] **Step 2: Run, expect FAIL. Step 3: Implement**; update the README's `lobby.createGame` row (input `{ drawOptions }`, optional, default both on) and its timings section (`Replenish` is immediate and not a visible countdown).
+- [x] **Step 4: Run, expect PASS; build the server; commit** (`test(game-server): scripted games with and without the draw options`).
 
 ## Stage 3: Web
 
@@ -446,7 +485,7 @@ The owner's decisions are in the spec; the author's calls are listed there and c
   Both waiting rooms show `describeDrawOptions(pending.drawOptions)` under the game length.
   A lobby row for a game with both options off has the chip "Classic".
 
-- [ ] **Step 1: Write failing tests.**
+- [x] **Step 1: Write failing tests.**
   - `"starts a new game with both draw options on by default"`.
   - `"keeps replenishing on and disabled while drawing from the discard pile is on"`.
   - `"lets replenishing be turned off once drawing from the discard pile is off"`.
@@ -454,7 +493,7 @@ The owner's decisions are in the spec; the author's calls are listed there and c
   - `"shows the draw rules to the organizer and to joiners"`.
   - `"marks a classic game in the lobby list"`.
   - The three `describeDrawOptions` texts.
-- [ ] **Step 2: Run, expect FAIL. Step 3: Implement. Step 4: Run, expect PASS; commit** (`feat(web): choose the draw options when creating a game`).
+- [x] **Step 2: Run, expect FAIL. Step 3: Implement. Step 4: Run, expect PASS; commit** (`feat(web): choose the draw options when creating a game`).
 
 ### Task 12: Drawing on the table
 
@@ -485,7 +524,7 @@ The owner's decisions are in the spec; the author's calls are listed there and c
     - `Replenishing`: "Shuffling the discards into a new draw pile" (`Info`).
   - `playerOnTurn` gives the player in `Drawing` and `Replenishing`.
 
-- [ ] **Step 1: Write failing tests.**
+- [x] **Step 1: Write failing tests.**
   - Piles:
     - `"makes the draw pile a button in the viewer's draw step"`;
     - `"makes the discard pile a button that names its top card"`;
@@ -498,7 +537,7 @@ The owner's decisions are in the spec; the author's calls are listed there and c
     - `"asks for two draws after a Coup Fourre"` (the replacement text, then "Your turn: draw a card").
   - phaseHint: the four texts above.
   - playerOnTurn: the two new phases.
-- [ ] **Step 2: Run, expect FAIL. Step 3: Implement. Step 4: Run, expect PASS; commit** (`feat(web): tap a pile to draw`).
+- [x] **Step 2: Run, expect FAIL. Step 3: Implement. Step 4: Run, expect PASS; commit** (`feat(web): tap a pile to draw`).
 
 ### Task 13: New events on the table
 
@@ -528,8 +567,8 @@ The owner's decisions are in the spec; the author's calls are listed there and c
     The `NoPlays` texts are unchanged.
   - `pickLastMove` keeps `TurnStarted` and `CardDrawn` as its only bookkeeping, so both new events can be the last move.
 
-- [ ] **Step 1: Write failing tests** for each bullet: two `stepsFor` cases, two `reveal` cases, the hidden-until-landing case, two sounds, two `describeEvent` texts, three `describeRaceResult` texts, and `"shows a taken discard as the last move"`.
-- [ ] **Step 2: Run, expect FAIL. Step 3: Implement. Step 4: Run, expect PASS; commit** (`feat(web): animate and describe discard draws and reshuffles`).
+- [x] **Step 1: Write failing tests** for each bullet: two `stepsFor` cases, two `reveal` cases, the hidden-until-landing case, two sounds, two `describeEvent` texts, three `describeRaceResult` texts, and `"shows a taken discard as the last move"`.
+- [x] **Step 2: Run, expect FAIL. Step 3: Implement. Step 4: Run, expect PASS; commit** (`feat(web): animate and describe discard draws and reshuffles`).
 
 ### Task 14: Web end-to-end
 
@@ -552,13 +591,13 @@ The owner's decisions are in the spec; the author's calls are listed there and c
   - `reconnect.spec.ts` creates its game with `{ classic: true }`:
     it expects a 7-card hand and equal draw-pile labels on two phones, which hold only with the automatic draw.
 
-- [ ] **Step 1: Write failing specs.**
+- [x] **Step 1: Write failing specs.**
   - `drawStep.spec.ts`, `"asks for a draw at the start of a turn and draws on a tap"`:
     one phone and a robot, default options;
     on the phone's turn the top bar says "Your turn: draw a card", every hand card is dimmed, and the `/^Draw a card/` button is visible;
     after the tap the hand has 7 cards and the top bar says "Your turn: play or discard a card".
   - `wholeGame.spec.ts` keeps its default-options game and adds `"plays a classic game to the end"` with `{ classic: true }`, asserting the top bar never says "draw a card".
-- [ ] **Step 2: Run `npm run e2e -w @repo/mille-bornes-web`, expect FAIL. Step 3: Implement. Step 4: Run, expect PASS; commit** (`test(web): end-to-end draw step and classic game`).
+- [x] **Step 2: Run `npm run e2e -w @repo/mille-bornes-web`, expect FAIL. Step 3: Implement. Step 4: Run, expect PASS; commit** (`test(web): end-to-end draw step and classic game`).
 
 ### Task 14a: Robot discards avoid feeding the next player
 
@@ -590,7 +629,7 @@ It stays ahead of cards the robot should keep (a safety, a high distance card), 
 Ties are broken by the existing order, then by `rand`.
 Classic and replenish-only games are unchanged.
 
-- [ ] **Step 1: Write failing tests** (`describe("discard exposure")`, draw options on):
+- [x] **Step 1: Write failing tests** (`describe("discard exposure")`, draw options on):
   - `"does not discard a remedy that the next team needs"` (the robot holds Driving Ace and Repairs plus a low distance card; the next team is blocked by an Accident: it discards the distance card, not Repairs).
   - `"discards the useless remedy when the next team does not need it"` (the same hand, the next team rolling: Repairs goes first as before).
   - `"does not discard a hazard that could hit the robot's own team"` and `"discards an unplayable hazard that cannot hit anyone"`.
@@ -598,7 +637,7 @@ Classic and replenish-only games are unchanged.
   - `"keeps a safety and a high distance card even when another card is exposed"` (nothing valuable is thrown away to dodge the risk).
   - `"ignores exposure in classic and replenish-only games"` (the same positions give today's discard).
   - Simulation: the whole-game properties still hold with the new rule (invariants, every game finishes).
-- [ ] **Step 2: Run, expect FAIL. Step 3: Implement. Step 4: Run the core suite (Task 1's replay included), lint, type-check; build core; commit** (`feat(core): robots do not discard what the next player needs`).
+- [x] **Step 2: Run, expect FAIL. Step 3: Implement. Step 4: Run the core suite (Task 1's replay included), lint, type-check; build core; commit** (`feat(core): robots do not discard what the next player needs`).
 
 ## Stage 4: Verification and docs
 
@@ -608,23 +647,23 @@ Classic and replenish-only games are unchanged.
 - Modify: `apps/mille-bornes-web/README.md` (drawing from a pile, the create-form options),
   `plans/2026-11-24_mille-bornes-2/milestone-4-carryover.md` (rehearsal items below)
 
-- [ ] **Step 1: Gate.**
+- [x] **Step 1: Gate.**
   Run `npm run all && npm run type-check`; expect exit 0 with only the 2 known `mille-bornes-shared` lint warnings.
-- [ ] **Step 2: Soak and benchmark.**
+- [x] **Step 2: Soak and benchmark.**
   Run `npm run soak -w @repo/mille-bornes-core -- 2000` and `npm run soak -w @repo/mille-bornes-core -- 2000 draw-options`.
   Expect 0 failed games.
   For the dead check, expect a mean well under 1 ms (the target is under 0.1 ms) and a max under 1 ms;
   record both numbers in the report and in the carry-over notes.
-- [ ] **Step 3: End-to-end.**
+- [x] **Step 3: End-to-end.**
   Run `npm run e2e -w @repo/mille-bornes-web`; expect every spec to pass.
-- [ ] **Step 4: Notes.**
+- [x] **Step 4: Notes.**
   - The web README: drawing from a pile, and the create-form options.
   - The carry-over notes, for the rehearsal:
     play one game in each mode on real phones;
     check that the two pile buttons are easy to hit at 320 px;
     listen for whether a robot's two delays feel slow;
     check that the reshuffle is noticeable.
-- [ ] **Step 5: Commit** (`docs: draw options in the web README and rehearsal notes`).
+- [x] **Step 5: Commit** (`docs: draw options in the web README and rehearsal notes`).
 
 ---
 
