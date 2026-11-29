@@ -72,8 +72,11 @@ Measured in the final gate:
 - The dead check under draw options, over 1,690,677 states:
   mean 5.4 µs, max 7767.8 µs (the target mean is under 100 µs, the expected max under 1 ms).
   A second run of 300 games gave mean 5.3 µs and max 6187.4 µs.
-  The max is a rare outlier of a few milliseconds that has not been traced
-  (a first-call or garbage-collection pause is the likely cause);
+  The max is a rare outlier of a few milliseconds that was traced:
+  it does not depend on the state
+  (timing the slowest states again gives 4 to 18 µs,
+  and the indices of the slow calls change on every pass),
+  so it is a garbage-collection or scheduler pause;
   the mean is far under the target.
 
 ## Draw options: known gaps and decisions for the owner
@@ -105,9 +108,9 @@ Measured in the final gate:
   The web text says "third time" (`describeRaceResult()` in `src/text/describeEvent.mts`),
   and a unit test pins `maxReshuffles` to 2 so a change shows up there.
 - **Snapshot store on Windows:**
-  `snapshotStore.mts` retries a locked rename after 10 ms and 30 ms (`renameRetryDelaysMs`),
+  `snapshotStore.mts` retried a locked rename after 10 ms and 30 ms,
   and its tests flaked on Windows with an `EPERM`.
-  Recommendation: `[10, 30, 100, 300]`.
+  It now retries after 10, 30, 100 and 300 ms (`renameRetryDelaysMs`), five attempts in all.
 - **Robot discard exposure:**
   with draw from the discard pile on,
   a robot does not discard a card the next opposing player could use at once.

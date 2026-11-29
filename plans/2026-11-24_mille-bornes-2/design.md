@@ -336,15 +336,26 @@ Both off is **classic mode**: the rules described everywhere else in this docume
   - a safety the team has not played (agreed extension; a safety is always playable then).
 
   Otherwise, or when the discard pile is empty, it draws from the draw pile.
-  A robot's draw has the usual random delay, so a robot turn now has two delays.
+  A robot's draw has half the usual random delay range (the owner's answer 4), so a robot turn now has two delays.
   Its choice is public, so it may hint at a robot; the disguise is best-effort.
 
-#### Calls made by the author (not yet confirmed by the owner)
+  With `drawFromDiscard` on, a robot also avoids discarding a card the next player's team could use right away:
+  a remedy for their hazard or speed limit, a needed Roll,
+  a hazard that could hit the robot's own team,
+  or a distance card that completes their trip.
+  An exposed card is discarded after the unexposed cards worth less than a 150-mile card,
+  and before the cards to keep.
 
-- **The cap applies at every draw point**, also in a draw step where the player could have taken the discard top.
+#### Calls made by the author
+
+The owner confirmed the first two (answers 1 and 3 in "Owner's answers to the open questions" of `plan-5-draw-options.md`);
+the other two are design choices that were not put to the owner.
+
+- **The cap applies at every draw point**, also in a draw step where the player could have taken the discard top
+  (confirmed by the owner).
   Ending only when the player chooses `Draw` would let players take the discard top and discard it back forever,
   which is the loop the cap exists to stop, and it would make tapped and automatic draws end differently.
-- **Nothing beneath the top discard.**
+- **Nothing beneath the top discard** (confirmed by the owner).
   When the draw pile is empty and the discard pile holds at most its top card, there is nothing to reshuffle:
   `Draw` draws nothing (the player plays from the hand they have) and no reshuffle is used.
   When both piles are empty there is no draw step.
