@@ -21,6 +21,33 @@ This plan covers milestone 2 only.
 The web client (milestone 3) gets its own plan once the router's real types exist.
 The old `mille-bornes-shared`, `-engine`, and `-server` projects are reference only: do not import them and do not delete them in this plan.
 
+## Progress
+
+All tasks are done.
+Status is `done (<short commit hashes>)`;
+the hashes are the task's own commit and its main fix commits.
+
+| Task                                                   | Status                           |
+| ------------------------------------------------------ | -------------------------------- |
+| Task 1: Core: robot driver and broadcast               | done (b7d9d19)                   |
+| Task 2: Core: redacted lobby views                     | done (9cd70b0)                   |
+| Task 3: Server scaffold, clock, config, logger         | done (b157017)                   |
+| Task 4: Snapshot store                                 | done (c69b8f2, 8099c2e, bb1ef4b) |
+| Task 5: Sessions                                       | done (42537b1, 498a089)          |
+| Task 6: Table: one running game                        | done (c9f3a48, 30dc50c)          |
+| Task 7: Hub: screens and the lobby                     | done (cc7a139, 749b92d)          |
+| Task 8: Hub: running games, presence, restore          | done (7b27a6a, 8082131)          |
+| Task 9: Depot: `Result` wire encoding and schema       | done (86e7730)                   |
+| Task 10: tRPC router, context, and authentication      | done (a5d9f9b)                   |
+| Task 11: Express app, host page, startup               | done (b5fcf6a, 5f653e0, 5d2140b) |
+| Task 12: Scripted client, end-to-end tests, final gate | done (e1241a8, 8070bcc)          |
+
+Status backfilled from the git history on 2026-11-29; steps are ticked to match.
+
+**Resuming.**
+Run `git log --oneline` and look for the commit messages given in each task's last step;
+a task whose commit exists is done.
+
 ## Global Constraints
 
 - Follow `AGENTS.md` and `.editorconfig` (style, JSDoc with `@param`/`@returns` on exported items, camelCase file names, PascalCase types, `T`-prefixed type parameters, Zod enums, depot `Result`, tests named `baseName.test.mts` with one `describe` per class or module and one nested `describe` per method, two blank lines between adjacent lifecycle blocks).
@@ -96,12 +123,12 @@ Failure modes the spec implies; each has a test in the owning task.
   //   one entry per seat, in turn order: viewFor(g, id) and eventsFor(id, events)
   ```
 
-- [ ] **Step 1: Write failing tests.**
+- [x] **Step 1: Write failing tests.**
   - `deciders`: one seat on `Turn`; every target-team seat on `HazardIncoming`; the decider on `ExtensionOffer`; none on `RaceOver` and `GameOver`.
   - `robotMoves`: on a robot's turn it returns that robot's command and it is in `legalPlays`; on a human's turn it returns `[]`; in a hazard window it returns a `CoupFourre` only for robot target-team seats that hold the counter; in an `ExtensionOffer` for a robot it returns Call or Decline.
   - `broadcast`: one update per seat; each `view.me.id` equals its player; for a `CardDrawn` event only the drawer's update has a non-null `card`; `JSON.stringify` of every update other than seat X's shows X's hand (use a hand with a distinctive card via `deckFor`; only the cards X has played are public); never contains `"Robot"` before `GameOver`.
   - Carry-over minors: in `simulation.test.mts`, assert every simulated `CloseHazardWindow` emits a `HazardLanded` event (use `onStep` to compare consecutive games, or extend `playGame`'s observer); in `schemas.test.mts`, a parity test: for a batch of generated commands (valid and invalid), `playerCommandSchema.safeParse(c).success` equals `isWellFormed(c)`.
-- [ ] **Step 2: Run, expect FAIL. Step 3: Implement. Step 4: Run, expect PASS (all core specs still pass); build core; commit** (`feat(core): robot driver and per-player broadcast`).
+- [x] **Step 2: Run, expect FAIL. Step 3: Implement. Step 4: Run, expect PASS (all core specs still pass); build core; commit** (`feat(core): robot driver and per-player broadcast`).
 
 ---
 
@@ -127,14 +154,14 @@ Failure modes the spec implies; each has a test in the owning task.
   function pendingSummary(p: PendingGame): PendingSummary;      // never carries kind
   ```
 
-- [ ] **Step 1: Write failing tests.**
+- [x] **Step 1: Write failing tests.**
   - A viewer who is not the organizer: every `kind` is `null`, and `JSON.stringify(view)` contains neither `"Robot"` nor `"Human"`.
   - The organizer sees `kind` for every seat and `isOrganizer: true` on their own seat.
   - `start`: `{ ok: true }` for 2 seats; `{ ok: false, reason }` with the "add a robot" advice for 1 or 5 seats and "remove someone" for 7 (build 7 with direct object construction).
   - `team` follows `teamLayout` for 4 seats and is `null` for 5.
   - `pendingSummary` is `isFull` at 6 seats and lists names (robots included) in seat order.
   - A viewer who holds no seat gets `isMe: false` everywhere and no throw.
-- [ ] **Step 2: Run, expect FAIL. Step 3: Implement. Step 4: Run, expect PASS; build core; commit** (`feat(core): redacted pending game views`).
+- [x] **Step 2: Run, expect FAIL. Step 3: Implement. Step 4: Run, expect PASS; build core; commit** (`feat(core): redacted pending game views`).
 
 ---
 
@@ -164,10 +191,10 @@ Failure modes the spec implies; each has a test in the owning task.
   Dependencies: `@repo/depot`, `@repo/depot-node`, `@repo/mille-bornes-core`, `express`, `@trpc/server`, `@trpc/client` (type import only by tests), `qrcode`, `zod`; dev: `@types/express`, `@types/qrcode`, `eventsource`, `@types/jasmine`, `jasmine`, `eslint`, `@repo/eslint-config`, `@repo/typescript-config`.
   Scripts as in the sample app (`build`, `test`, `lint`, `type-check`, `depcheck`, `start`); `bin` entry `mille-bornes-game-server` → `./dist/www.mjs`.
 
-- [ ] **Step 1: Write failing tests.**
+- [x] **Step 1: Write failing tests.**
   - `FakeClock`: timers fire in time order; a timer scheduled at +0 inside a firing timer runs in the same `advance`; a cancelled timer never fires; `advance` past several timers fires each exactly once; `now()` equals the advanced total.
   - `loadConfig`: defaults; `PORT=abc` and `PORT=70000` fail with a plain message; `MB_DATA_DIR` is respected.
-- [ ] **Step 2: Run, expect FAIL. Step 3: Implement; run `npm install` at the repo root to link the workspace. Step 4: Run, expect PASS; `npm run build -w @repo/mille-bornes-game-server` succeeds; commit** (`feat(game-server): scaffold, clock, config`).
+- [x] **Step 2: Run, expect FAIL. Step 3: Implement; run `npm install` at the repo root to link the workspace. Step 4: Run, expect PASS; `npm run build -w @repo/mille-bornes-game-server` succeeds; commit** (`feat(game-server): scaffold, clock, config`).
 
 ---
 
@@ -204,14 +231,14 @@ Failure modes the spec implies; each has a test in the owning task.
   It creates the data directories if missing.
   File name uses the `GameId` (canonical UUID), so there is no path injection; refuse any id that is not a `GameId`.
 
-- [ ] **Step 1: Write failing tests** (temp directory per test, removed after).
+- [x] **Step 1: Write failing tests** (temp directory per test, removed after).
   - Save then `loadAll` round-trips a pending record and a running record (deep equal, including `left` and `seq`) and sessions.
   - Overwrite replaces the file; no `.tmp` file remains after `flush`.
   - 20 `saveGame` calls without awaiting leave the last one on disk, and the number of file writes is at most 20 (coalescing never reorders: the loaded record is the 20th).
   - `deleteGame` removes the file and a later `loadAll` omits it; `quarantineGame` moves it to `failed/`.
   - **Damage (Review Focus 4):** `loadAll` skips a file containing `{`, a file containing `[]`, a record with a duplicated card, a record whose `format` is 2, and a file named for a different game id than its content; it logs one warning each and still returns the good games; a stale `x.json.tmp` is ignored and removed; an empty directory and a missing `sessions.json` give empty results; a corrupt `sessions.json` gives no sessions and a warning.
   - `MemorySnapshotStore` satisfies the same save/load/delete behaviors (run the shared cases against both).
-- [ ] **Step 2: Run, expect FAIL. Step 3: Implement. Step 4: Run, expect PASS; commit** (`feat(game-server): snapshot store`).
+- [x] **Step 2: Run, expect FAIL. Step 3: Implement. Step 4: Run, expect PASS; commit** (`feat(game-server): snapshot store`).
 
 ---
 
@@ -238,13 +265,13 @@ Failure modes the spec implies; each has a test in the owning task.
   Tokens are 24 random bytes, base64url, generated by an injectable `newToken: () => string` (default `crypto.randomBytes`).
   Every change is saved through `store.saveSessions` (all records, one array).
 
-- [ ] **Step 1: Write failing tests.**
+- [x] **Step 1: Write failing tests.**
   - `create` returns a valid `PlayerId`, a 32-character token, and the trimmed name; `create(null)` returns a name from the pool; a blank name, 101 characters, and a name with `​` fail with plain messages and create nothing.
   - `authenticate` is true for the issued credential, false for a wrong token, a token of the same length, another player's id with this token, an unknown id, and an empty token; it does not throw for non-ASCII tokens or one of a different length.
   - `rename` changes `nameOf`; an invalid name changes nothing.
   - `load` restores sessions saved by an earlier registry (use `MemorySnapshotStore`), so a restart keeps credentials.
   - `parseBearer`: accepts the exact form; rejects `undefined`, `""`, `"Bearer"`, `"Basic x.y"`, a non-UUID id, a missing dot, an overlong value (more than 200 characters), and extra whitespace-separated parts.
-- [ ] **Step 2: Run, expect FAIL. Step 3: Implement. Step 4: Run, expect PASS; commit** (`feat(game-server): player sessions`).
+- [x] **Step 2: Run, expect FAIL. Step 3: Implement. Step 4: Run, expect PASS; commit** (`feat(game-server): player sessions`).
 
 ---
 
@@ -282,7 +309,7 @@ Failure modes the spec implies; each has a test in the owning task.
   A timer callback that is rejected by the engine, throws, or finds `robotMoves` empty on a robot's turn calls the stuck guard: log an error with the reason, `dispose()`, `onStuck(reason)`.
   `submit` from a human never triggers the stuck guard; it returns the failed `Result`.
 
-- [ ] **Step 1: Write failing tests** with `FakeClock` and the `deckFor`/`buildGame` helpers (copy small test helpers rather than exporting core's `testHelpers`; or build games with `createGame` and a seeded shuffle).
+- [x] **Step 1: Write failing tests** with `FakeClock` and the `deckFor`/`buildGame` helpers (copy small test helpers rather than exporting core's `testHelpers`; or build games with `createGame` and a seeded shuffle).
   - **Hazard window:** after a hazard is played, `CloseHazardWindow` is not applied at 4,999 ms and is applied at 5,000 ms, both when nobody holds the counter and when a human on the target team does; a human target-team Coup Fourre at 1 s applies it, cancels the close timer (advancing to 10 s applies nothing more), and `timer()` reports the remaining time (`4000` at 1 s).
   - A robot target-team seat holding the counter answers after `min(robot delay, max(0, hazardWindowMs - 1000))` (delay 0 before the final review changed it), and a robot not holding it does nothing.
   - **Robot turn:** the robot plays after a delay in the configured range (use a `rand` returning 0, 0.5, 0.999 and assert the fire times 1,000, 2,000, 2,999 ms); a human's turn schedules nothing.
@@ -294,7 +321,7 @@ Failure modes the spec implies; each has a test in the owning task.
   - **Stuck guard:** an injected engine failure (wrap `applySystemCommand` through an option `apply` hook, or a game whose robot has no legal move built with direct construction) calls `onStuck` once, logs an error, and leaves no timers.
   - **Whole game:** a 4-seat all-robot game driven only by `FakeClock.advance` (small steps) reaches `GameOver` and every `TableUpdate.game` passes `checkInvariants`; repeat for 2 and 6 seats and for a seeded batch of 20 games; no stuck guard fires.
   - `seq` is `opts.seq + 1` after the first accepted change and increases by exactly 1 per update.
-- [ ] **Step 2: Run, expect FAIL. Step 3: Implement. Step 4: Run, expect PASS; commit** (`feat(game-server): table with timers and robot driver`).
+- [x] **Step 2: Run, expect FAIL. Step 3: Implement. Step 4: Run, expect PASS; commit** (`feat(game-server): table with timers and robot driver`).
 
 ---
 
@@ -341,7 +368,7 @@ Failure modes the spec implies; each has a test in the owning task.
   The `Lobby` lists pending games oldest first.
   A `notice` is shown once on the player's next `Lobby` screen (in memory only) after they are removed or the game is cancelled.
 
-- [ ] **Step 1: Write failing tests** (`MemorySnapshotStore`, `FakeClock`, seeded `rand`).
+- [x] **Step 1: Write failing tests** (`MemorySnapshotStore`, `FakeClock`, seeded `rand`).
   - Lobby: a new player sees an empty `Lobby`; after `createGame` the organizer sees `Waiting` (organizer name first seat) and another player sees the game in `Lobby.games` with `seatNames` and no kind information (`JSON.stringify` has no `"Robot"`, **Review Focus 8**).
   - `join` seats the player and both `Waiting` screens update; joining an unknown id, a game that is full (6 seats), or while already in a game fails with a plain message; a duplicate name differing by case or whitespace fails with the `NameTaken` text.
   - `addRobot` by the organizer adds a whimsical robot name not already taken; by a non-organizer fails; a seventh seat fails; the organizer's `Waiting` view shows `kind: "Robot"` and a joiner's shows `null`.
@@ -349,7 +376,7 @@ Failure modes the spec implies; each has a test in the owning task.
   - `swapSeats` and `setLength` are organizer-only and reflected in every `Waiting` screen.
   - `watch`: first item is the current screen; a later change yields the next screen; two watchers of one player both receive it; aborting stops the iteration without throwing and leaves no listener (`emitter.listenerCount === 0`); a change between `watch()` being called and the first `next()` is not lost.
   - Persistence: after each mutation `flush()` the store holds the pending record; `Hub.open` on a store with two pending records restores both and the organizers' screens are `Waiting`.
-- [ ] **Step 2: Run, expect FAIL. Step 3: Implement. Step 4: Run, expect PASS; commit** (`feat(game-server): hub with lobby and screens`).
+- [x] **Step 2: Run, expect FAIL. Step 3: Implement. Step 4: Run, expect PASS; commit** (`feat(game-server): hub with lobby and screens`).
 
 ---
 
@@ -381,7 +408,7 @@ Failure modes the spec implies; each has a test in the owning task.
   - `leaveFinished` records the player in `left`; when every human seat has left, the game is deleted from memory and the store.
   - `Hub.open` restores `Running` records into `Table`s (each `start()`ed: a window or offer restarts in full, robots resume) and restores `left` and `organizer`; a restored game whose phase is `GameOver` waits for players to leave.
 
-- [ ] **Step 1: Write failing tests.**
+- [x] **Step 1: Write failing tests.**
   - `startGame`: non-organizer fails; with 1 seat fails with the "add a robot" message; with 2 seats every player's screen becomes `Playing` with their own hand of 6 or 7 cards and `view.me.id` correct; the snapshot on disk is a `Running` record.
   - No leakage: for each player, `JSON.stringify(screen)` contains no other player's hand-only cards (use a seeded game and compare with `Game.players[i].hand`), no draw pile contents, and `robots` is `null` unless the player is the organizer.
   - `play`: a legal play yields one `Playing` update to every player with redacted events (`CardDrawn.card` null for non-drawers); an illegal play returns a failed `Result` with plain text and changes nothing; a player not in a game fails; a non-participant cannot play into someone else's game.
@@ -392,7 +419,7 @@ Failure modes the spec implies; each has a test in the owning task.
   - `leaveFinished` before `GameOver` fails; after it returns the player to `Lobby`; when the last human leaves the record is deleted; the reveal data is in the `Playing` screen's `view.phase` for `GameOver` (`reveal` lists every seat's kind).
   - Stuck guard: with an injected faulty `Table` factory option (`HubOptions.tableFactory?`) or a robot built to have no move, the game is quarantined, humans see `Lobby` with the notice, and the Hub keeps serving other games.
   - Restore: play some moves, `flush()`, build a new `Hub.open` on the same store, and the humans' `Playing` screens equal the pre-restart ones (same view and `seq` carried through); a game restored mid hazard window closes the window after the full 5,000 ms; a restored `GameOver` game waits for `leaveFinished`; a `Running` record that fails `decodeGame` is skipped by the store (Task 4) and other games load.
-- [ ] **Step 2: Run, expect FAIL. Step 3: Implement (keep `hub.mts` readable: extract `presence.mts` if it passes about 400 lines). Step 4: Run, expect PASS; commit** (`feat(game-server): running games, presence, restore`).
+- [x] **Step 2: Run, expect FAIL. Step 3: Implement (keep `hub.mts` readable: extract `presence.mts` if it passes about 400 lines). Step 4: Run, expect PASS; commit** (`feat(game-server): running games, presence, restore`).
 
 ---
 
@@ -416,13 +443,13 @@ Failure modes the spec implies; each has a test in the owning task.
   Place both under a new "Result" banner in the style of the existing "Option" section, with JSDoc (`@param`, `@returns`).
   A successful `Result<void, E>` has no `value` after `JSON.stringify`, so the wire form `{ succeeded: true }` must decode to a `SucceededResult` of `undefined` when `valueSchema` accepts `undefined` (for example `z.void()` or `z.undefined()`), and must be rejected when it does not.
 
-- [ ] **Step 1: Write failing tests.**
+- [x] **Step 1: Write failing tests.**
   - `resultToWire` of `SucceededResult(5)` is `{ succeeded: true, value: 5 }`; of `FailedResult("no")` is `{ succeeded: false, error: "no" }`; neither contains private fields (`Object.keys` is exactly the two expected keys).
   - Round trip: `discriminatedResultSchema(z.number(), z.string())` parses `JSON.parse(JSON.stringify(resultToWire(r)))` back to a `Result` that `.succeeded`/`.failed`, `.value`/`.error` match, for both a success and a failure, and the parsed value has the `Result` methods (`.match` returns the right branch).
   - Void: `Result<void, string>` success round-trips through JSON (`{"succeeded":true}`) with `z.void()` as the value schema; with `z.number()` as the value schema the same input is rejected.
   - Rejections: an extra property, `{}`, `null`, `{ succeeded: "yes" }`, a success with the wrong value type, a failure with the wrong error type, and `{ succeeded: true, error: "x" }` all fail to parse.
   - Complex values: a result whose value is an object with a nested array round-trips.
-- [ ] **Step 2: Run, expect FAIL (`npm test -w @repo/depot -- src/schemaUtility.test.mts`; check the package's own test command first). Step 3: Implement. Step 4: Run, expect PASS; run depot's whole suite, lint, type-check and depcheck; build depot (`npm run build -w @repo/depot`) so dependent packages see it; commit** (`feat(depot): Result wire encoding and Zod schema`).
+- [x] **Step 2: Run, expect FAIL (`npm test -w @repo/depot -- src/schemaUtility.test.mts`; check the package's own test command first). Step 3: Implement. Step 4: Run, expect PASS; run depot's whole suite, lint, type-check and depcheck; build depot (`npm run build -w @repo/depot`) so dependent packages see it; commit** (`feat(depot): Result wire encoding and Zod schema`).
 
 ---
 
@@ -457,7 +484,7 @@ Failure modes the spec implies; each has a test in the owning task.
   Inputs are Zod schemas: ids parse with `tryCreate` through depot's `unwrapOrAddIssue` (a failure becomes `BAD_REQUEST`), `PlayerCommand` uses core's strict `playerCommandSchema`, names are `z.string().max(200)`, and the router sets `maxBodySize` through the Express adapter (Task 11).
   For `watch`, a credential comes from the connection parameter `authorization` (the adapter passes `opts.info.connectionParams` to the context factory; extend `createContextFromHeader` or add `createContext` that accepts either source).
 
-- [ ] **Step 1: Write failing tests** with `createCallerFactory` and a `Hub` over `MemorySnapshotStore` and `FakeClock`.
+- [x] **Step 1: Write failing tests** with `createCallerFactory` and a `Hub` over `MemorySnapshotStore` and `FakeClock`.
   - `session.create` returns a successful `ResultWire` whose credential `createContextFromHeader` accepts; `session.create({ name: null })` returns a whimsical name; a blank name returns `{ succeeded: false, error }`.
   - **Hostile (Review Focus 3):** every procedure but `session.create` throws `UNAUTHORIZED` for a missing header, `Bearer`, a wrong token, a valid token with another player's id, a malformed id, and a 10,000-character header; the error text contains no token.
   - Inputs: `lobby.join({ gameId: "nope" })`, `pending.swapSeats` with a non-UUID, `game.play` with `{ type: "Drive", card: "Roll" }`, an extra field, a missing `type`, and `null` each fail with `BAD_REQUEST` and change nothing.
@@ -465,7 +492,7 @@ Failure modes the spec implies; each has a test in the owning task.
   - Flow through the router: Ann creates, Bob joins, Ann adds a robot (3 seats), starts; Bob's `watch` first item is `Playing`; `game.play` with Bob's legal command from `legalPlays` returns `{ succeeded: true }` and Ann's watcher receives the update (consume the async iterable from the caller; if a caller does not return an iterable for subscriptions, test `hub.watch` plus the procedure's generator body through the raw procedure call instead, and say so in the report).
   - Aborting the subscription's signal ends the iteration and decrements presence.
   - Failed results carry `describeRejection` text, not JSON: a play on someone else's turn returns "It is not your turn." (use the message core produces).
-- [ ] **Step 2: Run, expect FAIL. Step 3: Implement. Step 4: Run, expect PASS; commit** (`feat(game-server): tRPC router and credentials`).
+- [x] **Step 2: Run, expect FAIL. Step 3: Implement. Step 4: Run, expect PASS; commit** (`feat(game-server): tRPC router and credentials`).
 
 ---
 
@@ -494,7 +521,7 @@ Failure modes the spec implies; each has a test in the owning task.
   on `SIGINT`/`SIGTERM` disposes the Hub, awaits `flush()`, closes the server, and exits 0.
   No request logger may print the query string of `/trpc` requests (subscription URLs carry the credential).
 
-- [ ] **Step 1: Write failing tests** (start the app on an ephemeral port with `app.listen(0)`; use Node's global `fetch`).
+- [x] **Step 1: Write failing tests** (start the app on an ephemeral port with `app.listen(0)`; use Node's global `fetch`).
   - `isPrivateIpv4`: true for `192.168.1.5`, `10.0.0.2`, `172.16.0.1`, `172.31.255.1`; false for `172.32.0.1`, `169.254.1.1`, `8.8.8.8`, `127.0.0.1`, garbage.
   - `lanUrls` keeps only private addresses and formats the port.
   - `/host` from loopback returns 200 HTML containing every URL and an inline `<svg`; a request whose socket address is non-loopback (test through the exported handler with a fake `req`) gets 403; `POST /host/end/<id>` from loopback ends that game (`Hub.adminEnd`), and returns to `/host`; a non-loopback request is 403 and ends nothing.
@@ -502,7 +529,7 @@ Failure modes the spec implies; each has a test in the owning task.
   - `/trpc/session.me` without credentials is 401; `/trpc/session.create` over HTTP returns a credential; a body over 16 KB is rejected.
   - Static: with a temp `webRoot` containing `index.html` and `a.js`, `/a.js` and `/` are served and an unknown path falls back to `index.html`; `..` path traversal (`/..%2f..%2fpackage.json`) never leaves the root; with `webRoot: null` `/` returns the placeholder.
   - A thrown error inside a route returns 500 JSON without a stack trace and the server keeps serving.
-- [ ] **Step 2: Run, expect FAIL. Step 3: Implement (`www.mts` is covered by Task 12, not unit tests). Step 4: Run, expect PASS; commit** (`feat(game-server): express app, host page, startup`).
+- [x] **Step 2: Run, expect FAIL. Step 3: Implement (`www.mts` is covered by Task 12, not unit tests). Step 4: Run, expect PASS; commit** (`feat(game-server): express app, host page, startup`).
 
 ---
 
@@ -531,7 +558,7 @@ Failure modes the spec implies; each has a test in the owning task.
   It uses `createTRPCClient<AppRouter>` with `splitLink` (`httpBatchLink` with an `Authorization` header; `httpSubscriptionLink` with `connectionParams: { authorization }` and the `eventsource` package as the `EventSource` ponyfill).
   Verify the exact option names against the installed `@trpc/client` types.
 
-- [ ] **Step 1: Write the end-to-end tests** (a real server on an ephemeral port with a temp data dir and tiny timings: hazard window 40 ms, offer 80 ms, pause 40 ms, robot delay 1 to 5 ms, grace 50 ms; real clock).
+- [x] **Step 1: Write the end-to-end tests** (a real server on an ephemeral port with a temp data dir and tiny timings: hazard window 40 ms, offer 80 ms, pause 40 ms, robot delay 1 to 5 ms, grace 50 ms; real clock).
   - **Whole games over HTTP:** for 2, 3, 4, and 6 seats mixing scripted humans and robots, the organizer creates, others join, robots are added, start; every scripted human `autoPlay()`s; every human reaches a `GameOver` screen whose `view.phase.reveal` names every seat; every screen received by any player passes a no-leak scan (no other player's hand-only card, `robots` is `null` for non-organizers, no `"Robot"` in any lobby screen); then each human calls `game.leave` and `/host` shows no games.
   - **Restart:** with two games in progress (one pending, one running), stop the server (the `SIGTERM` path: dispose, `flush`, close), start a new server on the same data dir and a new port, the same credentials return the same screens (`session.me` works; `watch` first item is `Waiting` or `Playing` for the right game), and the running game reaches `GameOver`.
   - **Reconnect:** close and reopen one human's subscription mid-game; the first item of the new stream is the current `Playing` screen, play continues, and no duplicate or replayed events are delivered.
@@ -539,9 +566,9 @@ Failure modes the spec implies; each has a test in the owning task.
   - **Organizer ends the game** mid-race: every human receives `Lobby` with a notice and later `watch` items never show `Playing` for that game.
   - **No crash on garbage:** send malformed JSON, a wrong content type, a 1 MB body, and 50 concurrent `session.create` calls to `/trpc`; the server answers each and then completes a normal game.
   - **Soak:** play 30 seeded 4-seat games (1 scripted human, 3 robots) back to back in one server with the tiny timings; every one reaches `GameOver`, no stuck guard fires (the logger has no `error` lines), and the process memory delta stays small (assert only that `hub.adminList()` is empty at the end, i.e. nothing leaked).
-- [ ] **Step 2: Run, expect FAIL. Step 3: Implement the scripted player and fix any real bug the tests reveal in the module that owns it, adding a pinning example test there. Step 4: Run, expect PASS.**
-- [ ] **Step 5: Start the real server by hand** (`npm run build` then `npm start -w @repo/mille-bornes-game-server`), confirm it prints the URLs and a QR code and `http://localhost:3000/host` shows the page; stop it.
-- [ ] **Step 6: Run the final gate from the repo root: `npm run all && npm run type-check`, expect success; commit** (`feat(game-server): scripted client, end-to-end tests, readme`).
+- [x] **Step 2: Run, expect FAIL. Step 3: Implement the scripted player and fix any real bug the tests reveal in the module that owns it, adding a pinning example test there. Step 4: Run, expect PASS.**
+- [x] **Step 5: Start the real server by hand** (`npm run build` then `npm start -w @repo/mille-bornes-game-server`), confirm it prints the URLs and a QR code and `http://localhost:3000/host` shows the page; stop it.
+- [x] **Step 6: Run the final gate from the repo root: `npm run all && npm run type-check`, expect success; commit** (`feat(game-server): scripted client, end-to-end tests, readme`).
 
 ---
 
