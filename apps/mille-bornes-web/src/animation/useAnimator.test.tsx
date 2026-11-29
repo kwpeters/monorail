@@ -5,7 +5,9 @@ import { act, renderHook } from "@testing-library/react";
 import { StrictMode, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { EventBatch } from "../state/screenStore.mjs";
-import { annPlays, bobDrivesToAnn, midRace, viewOf } from "../testing/engineBatches.mjs";
+import {
+    annPlays, bobDrivesToAnn, drawStep, midRace, seenBy, viewOf
+} from "../testing/engineBatches.mjs";
 import { team } from "../testing/viewFixtures.mjs";
 import type { AnimatorDeps } from "./animator.mjs";
 import type { Step } from "./steps.mjs";
@@ -264,6 +266,20 @@ describe("useAnimator", () => {
             await advance(450);
             expect(result.current.shown).toBe(bob.view);
             expect(result.current.drawing).toEqual([]);
+        });
+
+
+        it("takes a card off the discard pile when its flight starts, not when it lands", async () => {
+            const takes = seenBy(
+                drawStep("Bob", ["25"], ["50", "Roll"]), "Bob", { type: "DrawFromDiscard" }, "Ann"
+            );
+            const { result, rerender } = onTable(takes.before);
+            rerender({ pending: [{ id: 3, events: takes.events }], view: takes.view });
+            expect(result.current.shown.discardTop).toBe("Roll");
+            await advance(1);
+            expect(result.current.shown.discardTop).toBe("50");
+            await advance(5000);
+            expect(result.current.shown).toBe(takes.view);
         });
 
 

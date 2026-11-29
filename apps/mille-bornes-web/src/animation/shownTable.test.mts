@@ -9,8 +9,8 @@ import {
 import { team, withPhase } from "../testing/viewFixtures.mjs";
 import { rollingZone } from "../testing/zoneFixtures.mjs";
 import {
-    arrive, drawnSlots, land, reveal, revealStep, shownTable, snapAll, startBatch, stillDrawing,
-    type ShownTable
+    arrive, drawnSlots, land, reveal, revealStart, revealStep, shownTable, snapAll, startBatch,
+    stillDrawing, type ShownTable
 } from "./shownTable.mjs";
 import { stepsForBatch, type Step } from "./steps.mjs";
 
@@ -252,6 +252,42 @@ describe("shownTable", () => {
             );
             const [leaves] = stepsForBatch(emptied.events, emptied.view) as [Step];
             expect(reveal(emptied.before, emptied.view, leaves).discardTop).toBeNull();
+        });
+
+
+        it("shows the new top as the flight out of the pile starts, and again when it lands", () => {
+            const t = playing(bobTakes);
+            const [flight] = stepsForBatch(bobTakes.events, bobTakes.view) as [Step];
+            const started = revealStart(t, flight);
+            expect(t.view.discardTop).toBe("Roll");
+            expect(started.view.discardTop).toBe("50");
+            expect(started.view.drawPileCount).toBe(bobTakes.before.drawPileCount);
+            expect(started.view.phase).toEqual(bobTakes.before.phase);
+            const landed = revealStep(started, flight);
+            expect(landed.view.discardTop).toBe("50");
+            expect(landed.view.drawPileCount).toBe(started.view.drawPileCount);
+        });
+
+
+        it("shows an empty pile as the flight starts when the taken card was the only one", () => {
+            const emptied = seenBy(
+                drawStep("Bob", ["25"], ["Roll"]), "Bob", { type: "DrawFromDiscard" }, "Ann"
+            );
+            const [flight] = stepsForBatch(emptied.events, emptied.view) as [Step];
+            expect(revealStart(playing(emptied), flight).view.discardTop).toBeNull();
+        });
+
+
+        it("starts nothing for other flights, other steps, or a batch that is not playing", () => {
+            const t = playing(bobTakes);
+            const [flight] = stepsForBatch(bobTakes.events, bobTakes.view) as [Step];
+            const toPile = { ...flight, from: { kind: "Hand" }, to: { kind: "DiscardPile" } } as Step;
+            expect(revealStart(t, toPile)).toBe(t);
+            const pause: Step = { kind: "Pause", ms: 1 };
+            expect(revealStart(t, pause)).toBe(t);
+            const batch: EventBatch = { id: 1, events: bobTakes.events };
+            const waiting = arrive(shownTable(bobTakes.before, []), [batch], bobTakes.view, false);
+            expect(revealStart(waiting, flight)).toBe(waiting);
         });
 
 

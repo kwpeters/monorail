@@ -201,6 +201,33 @@ export function reveal(shown: PlayerView, after: PlayerView, step: Step): Player
 }
 
 
+// The batch whose steps are playing, if it is the head of the queue.
+function playingHead(table: ShownTable): Arrival | undefined {
+    const head = table.queue[0];
+    return head !== undefined && table.playing.isSome && table.playing.value === head.id ?
+        head :
+        undefined;
+}
+
+
+/**
+ * Shows the new discard top (the card below one that was taken, or none) as a
+ * flight out of the discard pile starts, so the card does not show both on the
+ * pile and in the air.  The flight's landing shows it too (see `reveal()`).
+ * @param table - The table
+ * @param step - The step that starts
+ * @returns The table; the same one when no batch is playing or the step is not
+ * a flight out of the discard pile
+ */
+export function revealStart(table: ShownTable, step: Step): ShownTable {
+    const head = playingHead(table);
+    if (head === undefined || step.kind !== "Fly" || step.from.kind !== "DiscardPile") {
+        return table;
+    }
+    return { ...table, view: { ...table.view, discardTop: head.after.discardTop } };
+}
+
+
 /**
  * Shows what a step of the playing batch brings (see `reveal()`); a draw
  * into the viewer's hand also stops hiding its card.
@@ -209,8 +236,8 @@ export function reveal(shown: PlayerView, after: PlayerView, step: Step): Player
  * @returns The table; the same one when no batch is playing
  */
 export function revealStep(table: ShownTable, step: Step): ShownTable {
-    const head = table.queue[0];
-    if (head === undefined || !(table.playing.isSome && table.playing.value === head.id)) {
+    const head = playingHead(table);
+    if (head === undefined) {
         return table;
     }
     const drew = step.kind === "Fly" && step.to.kind === "Hand" &&

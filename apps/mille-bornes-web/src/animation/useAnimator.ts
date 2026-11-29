@@ -7,7 +7,7 @@ import { flushSync } from "react-dom";
 import type { EventBatch } from "../state/screenStore.mjs";
 import { createAnimator, type Animator, type AnimatorDeps } from "./animator.mjs";
 import {
-    arrive, land, revealStep, shownTable, snapAll, startBatch, stillDrawing, type ShownTable
+    arrive, land, revealStart, revealStep, shownTable, snapAll, startBatch, stillDrawing, type ShownTable
 } from "./shownTable.mjs";
 
 
@@ -68,7 +68,8 @@ function commit(setTable: (change: Change) => void, change: Change): void {
  *
  * It also works out the shown view (see `ShownTable`): the table before a
  * batch, from the render the batch arrives in, then what each of its
- * flights brings as it lands, and all of its view when its last card has
+ * flights brings as it lands (a card taken from the discard pile leaves it as
+ * its flight starts), and all of its view when its last card has
  * landed (or its hazard window starts).  A snapshot, a stop, a new race, the
  * end of a race, reduced motion, or a batch at the head for 3 s shows the
  * live view at once.
@@ -112,6 +113,9 @@ export function useAnimator(
                 }
                 if (step.kind === "Pulse") {
                     update((t) => revealStep(t, step));
+                }
+                if (step.kind === "Fly") {
+                    update((t) => revealStart(t, step));
                 }
                 try {
                     await latest.current.deps.play(step, signal, release);

@@ -1,4 +1,5 @@
 import { Card } from "@repo/mille-bornes-core/card";
+import { maxReshuffles } from "@repo/mille-bornes-core/drawOptions";
 import { type GameEvent } from "@repo/mille-bornes-core/events";
 import { PlayerId } from "@repo/mille-bornes-core/ids";
 import { describe, expect, it } from "vitest";
@@ -215,6 +216,13 @@ describe("describeEvent", () => {
             } as const;
             expect(describeRaceResult({ outcome, scores: [] }, team(1)))
             .toBe("No team could play another card, and your team was farthest ahead!");
+        });
+
+
+        it("says \"third time\" for the deck running out only while maxReshuffles is 2", () => {
+            // The text below is written for a cap of 2 reshuffles: the deck
+            // runs out for the third time.  Change the text with the cap.
+            expect(maxReshuffles).toBe(2);
         });
 
 
