@@ -1,4 +1,10 @@
 import { NoneOption, Option, SomeOption } from "@repo/depot/option";
+import {
+    setDrawOption,
+    type DrawOptionName,
+    type DrawOptions
+} from "@repo/mille-bornes-core/drawOptions";
+import type { GameOptions } from "@repo/mille-bornes-core/gameOptions";
 import type { PlayerId } from "@repo/mille-bornes-core/ids";
 import type { PendingSeatView, PendingView } from "@repo/mille-bornes-core/pendingView";
 import type { Screen } from "@repo/mille-bornes-game-server/screens";
@@ -20,7 +26,7 @@ export interface WaitingScreenProps {
 }
 
 
-type Length = PendingView["length"];
+type Length = PendingView["options"]["length"];
 
 
 // Quick's trip distance depends on how many players there are, so the line
@@ -112,8 +118,8 @@ function JoinerRoom(props: RoomProps): ReactElement {
                     "the organizer"}
                 {" "}to start the game...
             </p>
-            <p className="format">{formatLine(pending.length)}</p>
-            <p className="format">{describeDrawOptions(pending.drawOptions)}</p>
+            <p className="format">{formatLine(pending.options.length)}</p>
+            <p className="format">{describeDrawOptions(pending.options.drawOptions)}</p>
             <TeamList
                 seats={pending.seats}
                 showKinds={false}
@@ -139,6 +145,8 @@ function OrganizerRoom(props: RoomProps): ReactElement {
     const keepButton = useRef<HTMLButtonElement>(null);
     const refocusTrigger = useRef(false);
     const dialogTitle = useId();
+    const optionsTitle = useId();
+    const { options } = pending;
     const [swapping, setSwapping] = useState(false);
     const [picked, setPicked] = useState<Option<PlayerId>>(NoneOption.get());
 
@@ -223,6 +231,12 @@ function OrganizerRoom(props: RoomProps): ReactElement {
         );
     };
 
+    // The controls show the server's options, so a tapped one changes only
+    // when the next screen arrives.
+    const setOptions = (next: GameOptions): Promise<void> => run(
+        (t) => t.pending.setOptions.mutate({ options: next })
+    );
+
     // Closed first, so a refusal shows in the page and not behind the dialog.
     const confirmCancel = (): void => {
         dialog.current?.close();
@@ -233,29 +247,36 @@ function OrganizerRoom(props: RoomProps): ReactElement {
     return (
         <>
             <h2>Your game</h2>
-            <div role="group" aria-label="Game length" className="length-picker">
-                {lengths.map((length) => (
-                    <button
-                        key={length}
-                        type="button"
-                        className={length === pending.length ? "button selected" : "button"}
-                        aria-pressed={length === pending.length}
-                        disabled={busy}
-                        onClick={() => {
-                            if (length !== pending.length) {
-                                void run((t) => t.pending.setLength.mutate({ length }));
-                            }
-                        }}
-                    >
-                        {length === pending.length ?
-                            <span aria-hidden="true">{"✓ "}</span> :
-                            null}
-                        {length}
-                    </button>
-                ))}
-            </div>
-            <p className="format">{formatLine(pending.length)}</p>
-            <p className="format">{describeDrawOptions(pending.drawOptions)}</p>
+            <section className="stack" aria-labelledby={optionsTitle}>
+                <h3 id={optionsTitle}>Game options</h3>
+                <div role="group" aria-label="Game length" className="length-picker">
+                    {lengths.map((length) => (
+                        <button
+                            key={length}
+                            type="button"
+                            className={length === options.length ? "button selected" : "button"}
+                            aria-pressed={length === options.length}
+                            disabled={busy}
+                            onClick={() => {
+                                if (length !== options.length) {
+                                    void setOptions({ ...options, length });
+                                }
+                            }}
+                        >
+                            {length === options.length ?
+                                <span aria-hidden="true">{"✓ "}</span> :
+                                null}
+                            {length}
+                        </button>
+                    ))}
+                </div>
+                <DrawRules
+                    options={options.drawOptions}
+                    disabled={busy}
+                    onChange={(drawOptions) => void setOptions({ ...options, drawOptions })}
+                />
+            </section>
+            <p className="format">{formatLine(options.length)}</p>
             <TeamList
                 seats={pending.seats}
                 showKinds={true}
@@ -330,5 +351,59 @@ function OrganizerRoom(props: RoomProps): ReactElement {
                 </div>
             </dialog>
         </>
+    );
+}
+
+
+interface DrawRulesProps {
+    options:  DrawOptions;
+    disabled: boolean;
+    onChange: (options: DrawOptions) => void;
+}
+
+
+// The two draw options of the game.  Core's `setDrawOption()` keeps them
+// valid: drawing from the discard pile needs the replenishing, so while it is
+// on, the replenishing is checked and disabled.
+function DrawRules(props: DrawRulesProps): ReactElement {
+    const { options, disabled, onChange } = props;
+    const replenishHint = useId();
+    const fromDiscardHint = useId();
+    const change = (name: DrawOptionName, on: boolean): void => {
+        onChange(setDrawOption(options, name, on));
+    };
+    return (
+        <fieldset className="draw-rules">
+            <legend>Draw rules</legend>
+            <label className="option">
+                <input
+                    type="checkbox"
+                    checked={options.replenish}
+                    disabled={disabled || options.drawFromDiscard}
+                    aria-describedby={replenishHint}
+                    onChange={(e) => change("replenish", e.target.checked)}
+                />
+                Discard pile replenishes draw pile
+            </label>
+            <p id={replenishHint} className="hint">
+                {options.drawFromDiscard ?
+                    "Needed to draw from the discard pile." :
+                    "When the draw pile runs out, the discards are shuffled into a new one " +
+                    "(at most twice a race)."}
+            </p>
+            <label className="option">
+                <input
+                    type="checkbox"
+                    checked={options.drawFromDiscard}
+                    disabled={disabled}
+                    aria-describedby={fromDiscardHint}
+                    onChange={(e) => change("drawFromDiscard", e.target.checked)}
+                />
+                Allow draw from discard pile
+            </label>
+            <p id={fromDiscardHint} className="hint">
+                Start your turn by taking the top discard instead, if you like.
+            </p>
+        </fieldset>
     );
 }

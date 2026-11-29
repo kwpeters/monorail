@@ -373,7 +373,7 @@ no server source mentions `setLength` or `SetLength`;
     and passes `{ length: length ?? "Quick", drawOptions: drawOptions ?? classicDrawOptions }` to `createPending`
     (the `SetLength` step goes).
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
   - `LobbyScreen.test.tsx`:
     `"has no game options on the create form"` (no group "Draw rules", no checkbox);
     `"starts a new game with no input"` (`expect(procs.createGame).toHaveBeenCalledExactlyOnceWith()`);
@@ -394,10 +394,10 @@ no server source mentions `setLength` or `SetLength`;
   - `WaitingScreen.test.tsx`, joiner:
     `"shows the joiner the options as text, without controls"` (no checkbox, no group "Game length"; the length line and the `describeDrawOptions()` text).
   - The existing `setLength` tests become the length cases above.
-- [ ] **Step 2: Build core and the server, run `npm test -w @repo/mille-bornes-web`; expect the new tests to FAIL.**
-- [ ] **Step 3: Implement.** Check the organizer's room at 320 px wide in the dev server or Task 4's spec.
-- [ ] **Step 4: Verify.** The web suite, lint and type-check pass.
-- [ ] **Step 5: Commit** `feat(web): set every game option in the waiting room`.
+- [x] **Step 2: Build core and the server, run `npm test -w @repo/mille-bornes-web`; expect the new tests to FAIL.**
+- [x] **Step 3: Implement.** Check the organizer's room at 320 px wide in the dev server or Task 4's spec.
+- [x] **Step 4: Verify.** The web suite, lint and type-check pass.
+- [x] **Step 5: Commit** `feat(web): set every game option in the waiting room`.
 
 **Done when:** the web suite passes with the tests above;
 the lobby has no checkboxes and sends no input;

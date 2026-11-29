@@ -48,24 +48,16 @@ export function pendingViewForSeats(
         name: `Player ${i + 1}` as PlayerName,
         kind: seats[i]!.kind ?? "Human"
     });
-    let pending = createPending(
-        GameId.create(),
-        seatOf(0),
-        options.drawOptions ?? classicDrawOptions
-    );
+    let pending = createPending(GameId.create(), seatOf(0), {
+        length:      options.length ?? "Quick",
+        drawOptions: options.drawOptions ?? classicDrawOptions
+    });
     for (let i = 1; i < seats.length; i++) {
         const seat = seatOf(i);
         pending = applyPendingCommand(
             pending,
             seat.kind === "Robot" ? ids[0]! : seat.id,
             { type: seat.kind === "Robot" ? "AddRobot" : "AddHuman", seat }
-        ).throwIfFailed();
-    }
-    if (options.length !== undefined) {
-        pending = applyPendingCommand(
-            pending,
-            ids[0]!,
-            { type: "SetLength", length: options.length }
         ).throwIfFailed();
     }
     const view = pendingViewFor(pending, ids[options.viewer ?? 0]!);

@@ -9,6 +9,7 @@ import {
     type FixtureSeat,
     type PendingOptions
 } from "../testing/pendingFixtures.mjs";
+import { describeDrawOptions } from "../text/drawRules.mjs";
 import { WaitingScreen, type WaitingData } from "./WaitingScreen.js";
 
 
@@ -126,20 +127,125 @@ describe("WaitingScreen", () => {
     });
 
 
-    describe("the draw rules", () => {
+    describe("the game options", () => {
 
-        it("shows the draw rules to the organizer and to joiners", () => {
-            const { unmount } = setup(four, { drawOptions: defaultDrawOptions });
-            expect(screen.getByText(
-                "The discards refill the draw pile, and you may draw the top discard."
-            )).toBeInTheDocument();
-            unmount();
+        function replenish(): HTMLElement {
+            return screen.getByRole("checkbox", { name: "Discard pile replenishes draw pile" });
+        }
 
-            const joiner = setup(four, { viewer: 1, drawOptions: classicDrawOptions });
-            expect(screen.getByText(
-                "Classic rules: no reshuffle, and no drawing from the discard pile."
-            )).toBeInTheDocument();
-            expect(joiner.view.drawOptions).toEqual(classicDrawOptions);
+
+        function fromDiscard(): HTMLElement {
+            return screen.getByRole("checkbox", { name: "Allow draw from discard pile" });
+        }
+
+
+        it("groups the length and the draw rules under Game options", () => {
+            setup();
+            const options = screen.getByRole("region", { name: "Game options" });
+            expect(within(options).getByRole("group", { name: "Game length" })).toBeInTheDocument();
+            expect(within(options).getByRole("group", { name: "Draw rules" })).toBeInTheDocument();
+        });
+
+
+        it("shows the server's options in the controls", () => {
+            setup(four, { length: "Short", drawOptions: defaultDrawOptions });
+            expect(screen.getByRole("button", { name: "Short", pressed: true }))
+            .toBeInTheDocument();
+            expect(replenish()).toBeChecked();
+            expect(fromDiscard()).toBeChecked();
+            expect(fromDiscard()).toHaveAccessibleDescription(
+                "Start your turn by taking the top discard instead, if you like."
+            );
+        });
+
+
+        it("sends the whole options with a new length", async () => {
+            const { procs, user } = setup(four, {
+                length:      "Full",
+                drawOptions: defaultDrawOptions
+            });
+            await user.click(screen.getByRole("button", { name: "Short" }));
+            expect(procs.setOptions).toHaveBeenCalledExactlyOnceWith({
+                options: { length: "Short", drawOptions: defaultDrawOptions }
+            });
+        });
+
+
+        it("turns replenishing on with drawing from the discard pile", async () => {
+            const { procs, user } = setup(four, { drawOptions: classicDrawOptions });
+            await user.click(fromDiscard());
+            expect(procs.setOptions).toHaveBeenCalledExactlyOnceWith({
+                options: { length: "Quick", drawOptions: defaultDrawOptions }
+            });
+        });
+
+
+        it("turns drawing from the discard pile off and keeps replenishing", async () => {
+            const { procs, user } = setup(four, { drawOptions: defaultDrawOptions });
+            await user.click(fromDiscard());
+            expect(procs.setOptions).toHaveBeenCalledExactlyOnceWith({
+                options: {
+                    length:      "Quick",
+                    drawOptions: { replenish: true, drawFromDiscard: false }
+                }
+            });
+        });
+
+
+        it("keeps replenishing checked and disabled while drawing from discard is on", () => {
+            setup(four, { drawOptions: defaultDrawOptions });
+            expect(replenish()).toBeChecked();
+            expect(replenish()).toBeDisabled();
+            expect(replenish())
+            .toHaveAccessibleDescription("Needed to draw from the discard pile.");
+            expect(fromDiscard()).toBeEnabled();
+        });
+
+
+        it("turns replenishing off when drawing from the discard pile is off", async () => {
+            const { procs, user } = setup(four, {
+                drawOptions: { replenish: true, drawFromDiscard: false }
+            });
+            expect(replenish()).toBeEnabled();
+            expect(replenish()).toHaveAccessibleDescription(
+                "When the draw pile runs out, the discards are shuffled into a new one " +
+                "(at most twice a race)."
+            );
+            await user.click(replenish());
+            expect(procs.setOptions).toHaveBeenCalledExactlyOnceWith({
+                options: { length: "Quick", drawOptions: classicDrawOptions }
+            });
+        });
+
+
+        it("shows the server's options until a new screen arrives", async () => {
+            const { procs, user } = setup(four, { drawOptions: classicDrawOptions });
+            procs.setOptions.mockResolvedValue(failWire("Nope"));
+            await user.click(fromDiscard());
+            expect(await screen.findByRole("alert")).toHaveTextContent("Nope");
+            expect(fromDiscard()).not.toBeChecked();
+            expect(replenish()).not.toBeChecked();
+        });
+
+
+        it("sends one change for two quick taps and disables the options meanwhile", () => {
+            const { procs } = setup(four, { drawOptions: classicDrawOptions });
+            procs.setOptions.mockReturnValue(neverSettles());
+            twice(fromDiscard());
+            expect(procs.setOptions).toHaveBeenCalledTimes(1);
+            expect(replenish()).toBeDisabled();
+            expect(fromDiscard()).toBeDisabled();
+            for (const name of ["Quick", "Short", "Full"]) {
+                expect(screen.getByRole("button", { name })).toBeDisabled();
+            }
+        });
+
+
+        it("does not repeat the draw rules as text under the checkboxes", () => {
+            setup(four, { drawOptions: defaultDrawOptions });
+            expect(screen.queryByText(describeDrawOptions(defaultDrawOptions)))
+            .not.toBeInTheDocument();
+            expect(replenish()).toBeInTheDocument();
         });
 
     });
@@ -157,17 +263,10 @@ describe("WaitingScreen", () => {
         });
 
 
-        it("sets the length that was tapped", async () => {
-            const { procs, user } = setup();
-            await user.click(screen.getByRole("button", { name: "Short" }));
-            expect(procs.setLength).toHaveBeenCalledExactlyOnceWith({ length: "Short" });
-        });
-
-
         it("does not send the length that is already chosen", async () => {
             const { procs, user } = setup();
             await user.click(screen.getByRole("button", { name: "Quick" }));
-            expect(procs.setLength).not.toHaveBeenCalled();
+            expect(procs.setOptions).not.toHaveBeenCalled();
         });
 
 
@@ -476,6 +575,33 @@ describe("WaitingScreen", () => {
             .toHaveTextContent("Waiting for Ann to start the game...");
             expect(screen.getByText(/^(?:Quick|Short|Full):/u)).toHaveTextContent(/^Quick:/u);
             expect(within(screen.getByRole("region", { name: "Team 2" })).getByText("(you)"))
+            .toBeInTheDocument();
+        });
+
+
+        it("shows the joiner the options as text, without controls", () => {
+            const { view } = pendingViewForSeats(four, {
+                viewer:      1,
+                length:      "Short",
+                drawOptions: defaultDrawOptions
+            });
+            render(<WaitingScreen screen={waiting(view)} api={createFakeApi().api} />);
+            expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+            expect(screen.queryByRole("group", { name: "Game length" })).not.toBeInTheDocument();
+            expect(screen.queryByRole("region", { name: "Game options" })).not.toBeInTheDocument();
+            expect(screen.getByText(/^Short:/u)).toHaveTextContent(/2,000 points/u);
+            expect(screen.getByText(describeDrawOptions(defaultDrawOptions)))
+            .toBeInTheDocument();
+        });
+
+
+        it("shows a classic joiner the classic rules", () => {
+            const { view } = pendingViewForSeats(four, {
+                viewer:      1,
+                drawOptions: classicDrawOptions
+            });
+            render(<WaitingScreen screen={waiting(view)} api={createFakeApi().api} />);
+            expect(screen.getByText(describeDrawOptions(classicDrawOptions)))
             .toBeInTheDocument();
         });
 

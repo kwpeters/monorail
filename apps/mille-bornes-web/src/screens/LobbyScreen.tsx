@@ -1,10 +1,4 @@
 import { NoneOption, Option, SomeOption } from "@repo/depot/option";
-import {
-    defaultDrawOptions,
-    setDrawOption,
-    type DrawOptionName,
-    type DrawOptions
-} from "@repo/mille-bornes-core/drawOptions";
 import type { PendingSummary } from "@repo/mille-bornes-core/pendingView";
 import { PlayerName } from "@repo/mille-bornes-core/playerName";
 import { pickWhimsicalName } from "@repo/mille-bornes-core/whimsicalNames";
@@ -59,7 +53,6 @@ export function LobbyScreen(props: LobbyScreenProps): ReactElement {
     const { screen, api, rand } = props;
     const [message, setMessage] = useState<Option<string>>(NoneOption.get());
     const [busy, setBusy] = useState(false);
-    const [drawOptions, setDrawOptions] = useState<DrawOptions>(defaultDrawOptions);
 
     // Set before the first await: two taps in the same tick send one request.
     const inFlight = useRef(false);
@@ -103,68 +96,15 @@ export function LobbyScreen(props: LobbyScreenProps): ReactElement {
                     ))}
                 </ul>}
             {message.isSome ? <p className="error" role="alert">{message.value}</p> : null}
-            <DrawRules options={drawOptions} onChange={setDrawOptions} />
             <button
                 type="button"
                 className="button primary big"
                 disabled={busy}
-                onClick={() => void run((t) => t.lobby.createGame.mutate({ drawOptions }))}
+                onClick={() => void run((t) => t.lobby.createGame.mutate())}
             >
                 Start a new game
             </button>
         </section>
-    );
-}
-
-
-interface DrawRulesProps {
-    options:  DrawOptions;
-    onChange: (options: DrawOptions) => void;
-}
-
-
-// The two draw options of a new game.  Core's `setDrawOption()` keeps them
-// valid: drawing from the discard pile needs the replenishing, so while it is
-// on, the replenishing is checked and disabled.
-function DrawRules(props: DrawRulesProps): ReactElement {
-    const { options, onChange } = props;
-    const replenishHint = useId();
-    const fromDiscardHint = useId();
-    const change = (name: DrawOptionName, on: boolean): void => {
-        onChange(setDrawOption(options, name, on));
-    };
-    return (
-        <fieldset className="draw-rules">
-            <legend>Draw rules</legend>
-            <label className="option">
-                <input
-                    type="checkbox"
-                    checked={options.replenish}
-                    disabled={options.drawFromDiscard}
-                    aria-describedby={replenishHint}
-                    onChange={(e) => change("replenish", e.target.checked)}
-                />
-                Discard pile replenishes draw pile
-            </label>
-            <p id={replenishHint} className="hint">
-                {options.drawFromDiscard ?
-                    "Needed to draw from the discard pile." :
-                    "When the draw pile runs out, the discards are shuffled into a new one " +
-                    "(at most twice a race)."}
-            </p>
-            <label className="option">
-                <input
-                    type="checkbox"
-                    checked={options.drawFromDiscard}
-                    aria-describedby={fromDiscardHint}
-                    onChange={(e) => change("drawFromDiscard", e.target.checked)}
-                />
-                Allow draw from discard pile
-            </label>
-            <p id={fromDiscardHint} className="hint">
-                Start your turn by taking the top discard instead, if you like.
-            </p>
-        </fieldset>
     );
 }
 
@@ -214,6 +154,7 @@ interface GameRowProps {
 function GameRow(props: GameRowProps): ReactElement {
     const { game, busy, onJoin } = props;
     const titleId = useId();
+    const { length, drawOptions } = game.options;
     return (
         <li className="game" aria-labelledby={titleId}>
             <div className="game-info">
@@ -224,9 +165,9 @@ function GameRow(props: GameRowProps): ReactElement {
                     ))}
                 </ul>
                 <p className="game-meta">
-                    <span className="chip">{game.length}</span>
+                    <span className="chip">{length}</span>
                     {" "}
-                    {game.drawOptions.replenish || game.drawOptions.drawFromDiscard ?
+                    {drawOptions.replenish || drawOptions.drawFromDiscard ?
                         null :
                         <span className="chip">Classic</span>}
                     {" "}

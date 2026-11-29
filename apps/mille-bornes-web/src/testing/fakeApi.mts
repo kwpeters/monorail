@@ -1,5 +1,5 @@
 import { FailedResult } from "@repo/depot/result";
-import type { DrawOptions } from "@repo/mille-bornes-core/drawOptions";
+import type { GameOptions } from "@repo/mille-bornes-core/gameOptions";
 import type { PlayerCommand } from "@repo/mille-bornes-core/commands";
 import { discriminatedResultSchema } from "@repo/depot/schemaUtility";
 import { vi, type Mock } from "vitest";
@@ -36,13 +36,13 @@ export interface FakeProcedures {
     rename:     Mock<(input: { name: string }) => Promise<unknown>>;
     me:         Mock<() => Promise<unknown>>;
     join:       Mock<(input: { gameId: string }) => Promise<unknown>>;
-    createGame: Mock<(input?: { drawOptions: DrawOptions }) => Promise<unknown>>;
+    createGame: Mock<() => Promise<unknown>>;
     leave:      Mock<() => Promise<unknown>>;
     cancel:     Mock<() => Promise<unknown>>;
     addRobot:   Mock<() => Promise<unknown>>;
     removeSeat: Mock<(input: { seat: string }) => Promise<unknown>>;
     swapSeats:  Mock<(input: { a: string; b: string }) => Promise<unknown>>;
-    setLength:  Mock<(input: { length: string }) => Promise<unknown>>;
+    setOptions: Mock<(input: { options: GameOptions }) => Promise<unknown>>;
     start:      Mock<() => Promise<unknown>>;
     play:       Mock<(input: PlayerCommand) => Promise<unknown>>;
     /** `game.end` */
@@ -79,7 +79,7 @@ export function createFakeApi(): FakeApi {
         addRobot:   vi.fn(() => Promise.resolve(okWire(undefined))),
         removeSeat: vi.fn(() => Promise.resolve(okWire(undefined))),
         swapSeats:  vi.fn(() => Promise.resolve(okWire(undefined))),
-        setLength:  vi.fn(() => Promise.resolve(okWire(undefined))),
+        setOptions: vi.fn(() => Promise.resolve(okWire(undefined))),
         start:      vi.fn(() => Promise.resolve(okWire(undefined))),
         play:       vi.fn(() => Promise.resolve(okWire(undefined))),
         endGame:    vi.fn(() => Promise.resolve(okWire(undefined))),
@@ -102,7 +102,7 @@ export function createFakeApi(): FakeApi {
             addRobot:   { mutate: procs.addRobot },
             removeSeat: { mutate: procs.removeSeat },
             swapSeats:  { mutate: procs.swapSeats },
-            setLength:  { mutate: procs.setLength },
+            setOptions: { mutate: procs.setOptions },
             start:      { mutate: procs.start }
         },
         game: {
