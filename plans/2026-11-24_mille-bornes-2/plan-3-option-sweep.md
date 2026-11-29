@@ -14,6 +14,23 @@ This is a behavior-preserving refactor.
 **Spec:** the owner's rule of 2026-11-25: "Option and Result should always be preferred" in TypeScript code, with `null` fine on the wire.
 Earlier plans (`plan-1-core.md`, `plan-2-server.md`) required plain-JSON `null` for state; that still holds for the wire and snapshot shapes below.
 
+## Progress
+
+All tasks are done.
+Status is `done (<short commit hashes>)`;
+the hashes are the task's own commit and its main fix commits.
+
+| Task                                          | Status                  |
+| --------------------------------------------- | ----------------------- |
+| Task 1: Sweep `packages/mille-bornes-core`    | done (1973b6b)          |
+| Task 2: Sweep `apps/mille-bornes-game-server` | done (3e2a6ce, a9ca268) |
+
+Status backfilled from the git history on 2026-11-29; steps are ticked to match.
+
+**Resuming.**
+Run `git log --oneline` and look for the commit messages given in each task's last step;
+a task whose commit exists is done.
+
 ## Global Constraints
 
 - Follow `AGENTS.md` and `.editorconfig` (two blank lines after imports and between members, JSDoc with `@param`/`@returns` on exported items, comments wrapped at 80 columns, lines under 100 columns, test layout).
@@ -60,10 +77,10 @@ Earlier plans (`plan-1-core.md`, `plan-2-server.md`) required plain-JSON `null` 
   // checkZone / checkSafety-style helpers (Result<Option<ZoneChange>, Rejection>), invariants Check (-> Result<void, string>)
   ```
 
-- [ ] **Step 1: Inventory.** List every in-scope occurrence (a short table in the report: file, line, kind, decision: convert / keep-wire / keep-hot-path / keep-external).
-- [ ] **Step 2: Convert** file by file, running that file's tests as you go; adapt callers and tests; no behavior change.
-- [ ] **Step 3: Verify:** core suite passes with the same spec count (or more); `npm run lint` and `npm run type-check` and `npm run depcheck` for core; `npm run soak -w @repo/mille-bornes-core -- 2000` reports 0 failed and is within the performance rule; `schemas.test.mts` round-trips unchanged.
-- [ ] **Step 4: Build core** (`npm run build -w @repo/mille-bornes-core`) and commit (`refactor(core): use Option and Result instead of null and undefined`).
+- [x] **Step 1: Inventory.** List every in-scope occurrence (a short table in the report: file, line, kind, decision: convert / keep-wire / keep-hot-path / keep-external).
+- [x] **Step 2: Convert** file by file, running that file's tests as you go; adapt callers and tests; no behavior change.
+- [x] **Step 3: Verify:** core suite passes with the same spec count (or more); `npm run lint` and `npm run type-check` and `npm run depcheck` for core; `npm run soak -w @repo/mille-bornes-core -- 2000` reports 0 failed and is within the performance rule; `schemas.test.mts` round-trips unchanged.
+- [x] **Step 4: Build core** (`npm run build -w @repo/mille-bornes-core`) and commit (`refactor(core): use Option and Result instead of null and undefined`).
 
 ---
 
@@ -84,10 +101,10 @@ Earlier plans (`plan-1-core.md`, `plan-2-server.md`) required plain-JSON `null` 
   // Screen (wire) is unchanged: internal Option values convert with toNullable when the Screen is built.
   ```
 
-- [ ] **Step 1: Inventory** as in Task 1 (the known list is in the grep of `| null`, `| undefined`, `=== undefined`, `return null`, `return undefined`).
-- [ ] **Step 2: Convert** file by file with tests; the router's `ctx.player` check, the `Authorization`/`connectionParams` handling, and every wire output keep exactly the same behavior.
-- [ ] **Step 3: Verify:** app suite passes (same spec count or more; the end-to-end tests are the wire-compatibility proof); lint, type-check, depcheck, build; then the final gate from the repo root.
-- [ ] **Step 4: Commit** (`refactor(game-server): use Option and Result instead of null and undefined`).
+- [x] **Step 1: Inventory** as in Task 1 (the known list is in the grep of `| null`, `| undefined`, `=== undefined`, `return null`, `return undefined`).
+- [x] **Step 2: Convert** file by file with tests; the router's `ctx.player` check, the `Authorization`/`connectionParams` handling, and every wire output keep exactly the same behavior.
+- [x] **Step 3: Verify:** app suite passes (same spec count or more; the end-to-end tests are the wire-compatibility proof); lint, type-check, depcheck, build; then the final gate from the repo root.
+- [x] **Step 4: Commit** (`refactor(game-server): use Option and Result instead of null and undefined`).
 
 ---
 
