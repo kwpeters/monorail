@@ -1,7 +1,7 @@
 import { NoneOption } from "@repo/depot/option";
 import { SucceededResult } from "@repo/depot/result";
 import { shuffleDeck } from "@repo/mille-bornes-core/deck";
-import { classicDrawOptions } from "@repo/mille-bornes-core/drawOptions";
+import { classicGameOptions } from "@repo/mille-bornes-core/gameOptions";
 import { type Game, type Seat } from "@repo/mille-bornes-core/game";
 import { GameId, PlayerId } from "@repo/mille-bornes-core/ids";
 import { applyPendingCommand, beginGame, createPending } from "@repo/mille-bornes-core/pendingGame";
@@ -27,7 +27,7 @@ const robot = seat("Bolt", "Robot");
 // Ann (human) and a robot, just dealt.
 function dealt(): Game {
     const pending = applyPendingCommand(
-        createPending(GameId.create(), ann, classicDrawOptions), ann.id, { type: "AddRobot", seat: robot }
+        createPending(GameId.create(), ann, classicGameOptions), ann.id, { type: "AddRobot", seat: robot }
     ).throwIfFailed();
     return beginGame(pending, ann.id, shuffleDeck("Reduced", seededRandom(3))).throwIfFailed().game;
 }

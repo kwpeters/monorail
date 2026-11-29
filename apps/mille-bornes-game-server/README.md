@@ -77,24 +77,25 @@ and malformed input (`BAD_REQUEST`).
 | `session.create`     | mutation     | `{ name }`, name may be null | Signs up; returns `{ playerId, token, name }`. |
 | `session.rename`     | mutation     | `{ name }`                   | Changes the player's name.                     |
 | `session.me`         | query        | none                         | Returns `{ playerId, name }`.                  |
-| `lobby.createGame`   | mutation     | `{ drawOptions }`, optional  | Opens a game with the caller as organizer.     |
+| `lobby.createGame`   | mutation     | none                         | Opens a game with the caller as organizer.     |
 | `lobby.join`         | mutation     | `{ gameId }`                 | Takes a seat in an open game.                  |
 | `pending.leave`      | mutation     | none                         | Leaves the game being set up.                  |
 | `pending.cancel`     | mutation     | none                         | The organizer cancels the game.                |
 | `pending.addRobot`   | mutation     | none                         | The organizer adds a robot.                    |
 | `pending.removeSeat` | mutation     | `{ seat }`                   | Removes a seat (the organizer, or oneself).    |
 | `pending.swapSeats`  | mutation     | `{ a, b }`                   | The organizer swaps two seats.                 |
-| `pending.setLength`  | mutation     | `{ length }`                 | The organizer sets Quick, Short or Full.       |
+| `pending.setOptions` | mutation     | `{ options }`                | The organizer sets the length and draw rules.  |
 | `pending.start`      | mutation     | none                         | The organizer deals the first race.            |
 | `game.play`          | mutation     | a `PlayerCommand`            | Plays a move.                                  |
 | `game.end`           | mutation     | none                         | The organizer ends the game for everyone.      |
 | `game.leave`         | mutation     | none                         | Goes back to the lobby after the game.         |
 | `watch`              | subscription | none                         | Streams the player's `Screen`.                 |
 
-`lobby.createGame` takes the game's draw options,
-`{ replenish, drawFromDiscard }` (both booleans, `drawFromDiscard` needs `replenish`).
-With no input, or no `drawOptions`, both are on.
-The options are fixed for the game.
+A new game starts with the Quick length and both draw options on.
+Until the game starts,
+`pending.setOptions` takes `{ length, drawOptions }`,
+where `drawOptions` is `{ replenish, drawFromDiscard }`
+(both booleans; `drawFromDiscard` needs `replenish`).
 
 `watch` first sends the current screen
 (the lobby, a waiting room, or the game),

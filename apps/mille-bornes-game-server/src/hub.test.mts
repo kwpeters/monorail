@@ -7,6 +7,9 @@ import { chooseCommand } from "@repo/mille-bornes-core/bot";
 import { Card } from "@repo/mille-bornes-core/card";
 import { type PlayerCommand } from "@repo/mille-bornes-core/commands";
 import { classicDrawOptions } from "@repo/mille-bornes-core/drawOptions";
+import {
+    classicGameOptions, defaultGameOptions, type GameOptions
+} from "@repo/mille-bornes-core/gameOptions";
 import { GameId, PlayerId } from "@repo/mille-bornes-core/ids";
 import { describeRejection } from "@repo/mille-bornes-core/rejection";
 import { seededRandom } from "@repo/mille-bornes-core/simulation";
@@ -102,6 +105,14 @@ function playing(s: Screen): Playing {
 }
 
 
+// Opens a game for the player with the classic rules.  A plain `createGame()`
+// uses the default options, which draw from the discard pile.
+async function createClassic(h: Harness, player: PlayerId): Promise<void> {
+    (await h.hub.createGame(player)).throwIfFailed();
+    (await h.hub.setOptions(player, classicGameOptions)).throwIfFailed();
+}
+
+
 // The first name organizes and the others join; then `robots` robots are
 // added and the game is started.  Returns the humans in that order.
 async function startedGame(
@@ -114,7 +125,7 @@ async function startedGame(
         players.push(await newPlayer(h, name));
     }
     const organizer = players[0]!;
-    (await h.hub.createGame(organizer, classicDrawOptions)).throwIfFailed();
+    await createClassic(h, organizer);
     const id = waiting(h.hub.screenFor(organizer)).id;
     for (const p of players.slice(1)) {
         (await h.hub.join(p, id)).throwIfFailed();
@@ -219,7 +230,7 @@ describe("Hub", () => {
                 const ann = await newPlayer(h, "Ann");
                 const bob = await newPlayer(h, "Bob");
 
-                (await h.hub.createGame(ann, classicDrawOptions)).throwIfFailed();
+                await createClassic(h, ann);
                 (await h.hub.addRobot(ann)).throwIfFailed();
 
                 const mine = waiting(h.hub.screenFor(ann));
@@ -237,7 +248,7 @@ describe("Hub", () => {
                 const h = await openHub();
                 for (const name of ["Ann", "Bob", "Cy"]) {
                     const p = await newPlayer(h, name);
-                    (await h.hub.createGame(p, classicDrawOptions)).throwIfFailed();
+                    await createClassic(h, p);
                 }
                 const dee = await newPlayer(h, "Dee");
 
@@ -251,7 +262,7 @@ describe("Hub", () => {
                 const h = await openHub();
                 const ann = await newPlayer(h, "Ann");
                 const bob = await newPlayer(h, "Bob");
-                (await h.hub.createGame(ann, classicDrawOptions)).throwIfFailed();
+                await createClassic(h, ann);
                 (await h.hub.join(bob, waiting(h.hub.screenFor(ann)).id)).throwIfFailed();
                 (await h.hub.removeSeat(ann, bob)).throwIfFailed();
 
@@ -268,7 +279,7 @@ describe("Hub", () => {
                 const h = await openHub();
                 const stranger = PlayerId.create();
 
-                const r = await h.hub.createGame(stranger, classicDrawOptions);
+                const r = await h.hub.createGame(stranger);
 
                 expect(r.failed).toBeTrue();
                 expect(errorOf(r)).toBe("You need to enter your name first.");
@@ -278,37 +289,21 @@ describe("Hub", () => {
             it("fails for a player who is already in a game", async () => {
                 const h = await openHub();
                 const ann = await newPlayer(h, "Ann");
-                (await h.hub.createGame(ann, classicDrawOptions)).throwIfFailed();
+                await createClassic(h, ann);
 
-                const r = await h.hub.createGame(ann, classicDrawOptions);
+                const r = await h.hub.createGame(ann);
 
                 expect(errorOf(r)).toBe("You are already in a game.");
             });
 
 
-            it("refuses drawing from the discard pile without replenishing", async () => {
+            it("opens the game with the default options", async () => {
                 const h = await openHub();
                 const ann = await newPlayer(h, "Ann");
 
-                const r = await h.hub.createGame(ann, { replenish: false, drawFromDiscard: true });
+                (await h.hub.createGame(ann)).throwIfFailed();
 
-                expect(errorOf(r)).toBe(describeRejection({ reason: "DrawFromDiscardNeedsReplenish" }));
-                expect(h.hub.screenFor(ann).kind).toBe("Lobby");
-                expect(await records(h)).toEqual([]);
-            });
-
-
-            it("keeps the options in the waiting room and in the started game's config", async () => {
-                const h = await openHub();
-                const ann = await newPlayer(h, "Ann");
-                const options = { replenish: true, drawFromDiscard: false };
-                (await h.hub.createGame(ann, options)).throwIfFailed();
-
-                expect(waiting(h.hub.screenFor(ann)).drawOptions).toEqual(options);
-                (await h.hub.addRobot(ann)).throwIfFailed();
-                (await h.hub.startGame(ann)).throwIfFailed();
-
-                expect((await runningRecord(h)).game.config.drawOptions).toEqual(options);
+                expect(waiting(h.hub.screenFor(ann)).options).toEqual(defaultGameOptions);
             });
 
         });
@@ -320,7 +315,7 @@ describe("Hub", () => {
                 const h = await openHub();
                 const ann = await newPlayer(h, "Ann");
                 const bob = await newPlayer(h, "Bob");
-                (await h.hub.createGame(ann, classicDrawOptions)).throwIfFailed();
+                await createClassic(h, ann);
                 const gameId = waiting(h.hub.screenFor(ann)).id;
                 const annWatch = watcher(h.hub, ann);
                 const bobWatch = watcher(h.hub, bob);
@@ -343,7 +338,7 @@ describe("Hub", () => {
                 const h = await openHub();
                 const ann = await newPlayer(h, "Ann");
                 const other = await newPlayer(h, "Bob");
-                (await h.hub.createGame(other, classicDrawOptions)).throwIfFailed();
+                await createClassic(h, other);
                 const gameId = waiting(h.hub.screenFor(other)).id;
                 (await h.hub.cancelPending(other)).throwIfFailed();
 
@@ -357,7 +352,7 @@ describe("Hub", () => {
                 const h = await openHub();
                 const ann = await newPlayer(h, "Ann");
                 const zed = await newPlayer(h, "Zed");
-                (await h.hub.createGame(ann, classicDrawOptions)).throwIfFailed();
+                await createClassic(h, ann);
                 for (let i = 0; i < 5; ++i) {
                     (await h.hub.addRobot(ann)).throwIfFailed();
                 }
@@ -373,8 +368,8 @@ describe("Hub", () => {
                 const h = await openHub();
                 const ann = await newPlayer(h, "Ann");
                 const bob = await newPlayer(h, "Bob");
-                (await h.hub.createGame(ann, classicDrawOptions)).throwIfFailed();
-                (await h.hub.createGame(bob, classicDrawOptions)).throwIfFailed();
+                await createClassic(h, ann);
+                await createClassic(h, bob);
 
                 const r = await h.hub.join(bob, waiting(h.hub.screenFor(ann)).id);
 
@@ -387,7 +382,7 @@ describe("Hub", () => {
                 const ann = await newPlayer(h, "Ann");
                 const loud = await newPlayer(h, "ANN");
                 const spaced = await newPlayer(h, " ann ");
-                (await h.hub.createGame(ann, classicDrawOptions)).throwIfFailed();
+                await createClassic(h, ann);
                 const gameId = waiting(h.hub.screenFor(ann)).id;
 
                 for (const p of [loud, spaced]) {
@@ -407,7 +402,7 @@ describe("Hub", () => {
             it("adds a whimsical robot name nobody at the table has", async () => {
                 const h = await openHub();
                 const ann = await newPlayer(h, "Ann");
-                (await h.hub.createGame(ann, classicDrawOptions)).throwIfFailed();
+                await createClassic(h, ann);
 
                 for (let i = 0; i < 5; ++i) {
                     (await h.hub.addRobot(ann)).throwIfFailed();
@@ -422,7 +417,7 @@ describe("Hub", () => {
                 const h = await openHub();
                 const ann = await newPlayer(h, "Ann");
                 const bob = await newPlayer(h, "Bob");
-                (await h.hub.createGame(ann, classicDrawOptions)).throwIfFailed();
+                await createClassic(h, ann);
                 (await h.hub.join(bob, waiting(h.hub.screenFor(ann)).id)).throwIfFailed();
 
                 const r = await h.hub.addRobot(bob);
@@ -444,7 +439,7 @@ describe("Hub", () => {
             it("fails for a seventh seat", async () => {
                 const h = await openHub();
                 const ann = await newPlayer(h, "Ann");
-                (await h.hub.createGame(ann, classicDrawOptions)).throwIfFailed();
+                await createClassic(h, ann);
                 for (let i = 0; i < 5; ++i) {
                     (await h.hub.addRobot(ann)).throwIfFailed();
                 }
@@ -459,7 +454,7 @@ describe("Hub", () => {
                 const h = await openHub();
                 const ann = await newPlayer(h, "Ann");
                 const bob = await newPlayer(h, "Bob");
-                (await h.hub.createGame(ann, classicDrawOptions)).throwIfFailed();
+                await createClassic(h, ann);
                 (await h.hub.join(bob, waiting(h.hub.screenFor(ann)).id)).throwIfFailed();
                 (await h.hub.addRobot(ann)).throwIfFailed();
 
@@ -478,7 +473,7 @@ describe("Hub", () => {
                 const h = await openHub();
                 const ann = await newPlayer(h, "Ann");
                 const bob = await newPlayer(h, "Bob");
-                (await h.hub.createGame(ann, classicDrawOptions)).throwIfFailed();
+                await createClassic(h, ann);
                 (await h.hub.join(bob, waiting(h.hub.screenFor(ann)).id)).throwIfFailed();
                 const bobWatch = watcher(h.hub, bob);
                 await nextScreen(bobWatch);
@@ -488,7 +483,7 @@ describe("Hub", () => {
                 const removed = lobby(await nextScreen(bobWatch));
                 expect(removed.notice).toContain("removed");
                 const carol = await newPlayer(h, "Carol");
-                (await h.hub.createGame(carol, classicDrawOptions)).throwIfFailed();
+                await createClassic(h, carol);
                 expect(lobby(await nextScreen(bobWatch)).notice).toBeNull();
                 bobWatch.abort.abort();
             });
@@ -499,7 +494,7 @@ describe("Hub", () => {
                 const ann = await newPlayer(h, "Ann");
                 const bob = await newPlayer(h, "Bob");
                 const cy = await newPlayer(h, "Cy");
-                (await h.hub.createGame(ann, classicDrawOptions)).throwIfFailed();
+                await createClassic(h, ann);
                 const gameId = waiting(h.hub.screenFor(ann)).id;
                 (await h.hub.join(bob, gameId)).throwIfFailed();
                 (await h.hub.join(cy, gameId)).throwIfFailed();
@@ -513,7 +508,7 @@ describe("Hub", () => {
             it("fails for a seat that is not in the game", async () => {
                 const h = await openHub();
                 const ann = await newPlayer(h, "Ann");
-                (await h.hub.createGame(ann, classicDrawOptions)).throwIfFailed();
+                await createClassic(h, ann);
 
                 const r = await h.hub.removeSeat(ann, PlayerId.create());
 
@@ -525,8 +520,8 @@ describe("Hub", () => {
                 const h = await openHub();
                 const ann = await newPlayer(h, "Ann");
                 const bob = await newPlayer(h, "Bob");
-                (await h.hub.createGame(ann, classicDrawOptions)).throwIfFailed();
-                (await h.hub.createGame(bob, classicDrawOptions)).throwIfFailed();
+                await createClassic(h, ann);
+                await createClassic(h, bob);
 
                 const r = await h.hub.removeSeat(ann, bob);
 
@@ -538,7 +533,7 @@ describe("Hub", () => {
             it("fails when the organizer removes themselves", async () => {
                 const h = await openHub();
                 const ann = await newPlayer(h, "Ann");
-                (await h.hub.createGame(ann, classicDrawOptions)).throwIfFailed();
+                await createClassic(h, ann);
 
                 const r = await h.hub.removeSeat(ann, ann);
 
@@ -551,14 +546,14 @@ describe("Hub", () => {
                 const ann = await newPlayer(h, "Ann");
                 const bob = await newPlayer(h, "Bob");
                 const cy = await newPlayer(h, "Cy");
-                (await h.hub.createGame(ann, classicDrawOptions)).throwIfFailed();
-                (await h.hub.createGame(cy, classicDrawOptions)).throwIfFailed();
+                await createClassic(h, ann);
+                await createClassic(h, cy);
                 (await h.hub.join(bob, waiting(h.hub.screenFor(ann)).id)).throwIfFailed();
                 (await h.hub.removeSeat(ann, bob)).throwIfFailed();
 
                 (await h.hub.join(bob, waiting(h.hub.screenFor(cy)).id)).throwIfFailed();
                 (await h.hub.leavePending(bob)).throwIfFailed();
-                (await h.hub.createGame(bob, classicDrawOptions)).throwIfFailed();
+                await createClassic(h, bob);
 
                 expect(waiting(h.hub.screenFor(bob)).isOrganizer).toBeTrue();
                 expect(waiting(h.hub.screenFor(ann)).seats.length).toBe(1);
@@ -573,7 +568,7 @@ describe("Hub", () => {
                 const h = await openHub();
                 const ann = await newPlayer(h, "Ann");
                 const bob = await newPlayer(h, "Bob");
-                (await h.hub.createGame(ann, classicDrawOptions)).throwIfFailed();
+                await createClassic(h, ann);
                 (await h.hub.join(bob, waiting(h.hub.screenFor(ann)).id)).throwIfFailed();
 
                 (await h.hub.leavePending(bob)).throwIfFailed();
@@ -586,7 +581,7 @@ describe("Hub", () => {
             it("fails for the organizer", async () => {
                 const h = await openHub();
                 const ann = await newPlayer(h, "Ann");
-                (await h.hub.createGame(ann, classicDrawOptions)).throwIfFailed();
+                await createClassic(h, ann);
 
                 const r = await h.hub.leavePending(ann);
 
@@ -604,7 +599,7 @@ describe("Hub", () => {
                 const h = await openHub();
                 const ann = await newPlayer(h, "Ann");
                 const bob = await newPlayer(h, "Bob");
-                (await h.hub.createGame(ann, classicDrawOptions)).throwIfFailed();
+                await createClassic(h, ann);
                 (await h.hub.join(bob, waiting(h.hub.screenFor(ann)).id)).throwIfFailed();
                 await h.hub.flush();
                 expect((await h.store.loadAll()).games.length).toBe(1);
@@ -621,7 +616,7 @@ describe("Hub", () => {
                 const h = await openHub();
                 const ann = await newPlayer(h, "Ann");
                 const bob = await newPlayer(h, "Bob");
-                (await h.hub.createGame(ann, classicDrawOptions)).throwIfFailed();
+                await createClassic(h, ann);
                 (await h.hub.join(bob, waiting(h.hub.screenFor(ann)).id)).throwIfFailed();
                 const annWatch = watcher(h.hub, ann);
                 const bobWatch = watcher(h.hub, bob);
@@ -645,7 +640,7 @@ describe("Hub", () => {
                 const h = await openHub();
                 const ann = await newPlayer(h, "Ann");
                 const bob = await newPlayer(h, "Bob");
-                (await h.hub.createGame(ann, classicDrawOptions)).throwIfFailed();
+                await createClassic(h, ann);
                 (await h.hub.join(bob, waiting(h.hub.screenFor(ann)).id)).throwIfFailed();
 
                 const r = await h.hub.cancelPending(bob);
@@ -663,7 +658,7 @@ describe("Hub", () => {
                 const h = await openHub();
                 const ann = await newPlayer(h, "Ann");
                 const bob = await newPlayer(h, "Bob");
-                (await h.hub.createGame(ann, classicDrawOptions)).throwIfFailed();
+                await createClassic(h, ann);
                 (await h.hub.join(bob, waiting(h.hub.screenFor(ann)).id)).throwIfFailed();
 
                 const denied = await h.hub.swapSeats(bob, ann, bob);
@@ -679,21 +674,102 @@ describe("Hub", () => {
         });
 
 
-        describe("setLength()", () => {
+        describe("setOptions()", () => {
 
-            it("shows in every Waiting screen; only the organizer may set it", async () => {
+            const fullReplenishOnly: GameOptions = {
+                length:      "Full",
+                drawOptions: { replenish: true, drawFromDiscard: false }
+            };
+
+
+            it("shows the options live in every Waiting screen and in the lobby list", async () => {
                 const h = await openHub();
                 const ann = await newPlayer(h, "Ann");
                 const bob = await newPlayer(h, "Bob");
-                (await h.hub.createGame(ann, classicDrawOptions)).throwIfFailed();
+                const cy = await newPlayer(h, "Cy");
+                await createClassic(h, ann);
                 (await h.hub.join(bob, waiting(h.hub.screenFor(ann)).id)).throwIfFailed();
+                const bobWatch = watcher(h.hub, bob);
+                const cyWatch = watcher(h.hub, cy);
+                expect(waiting(await nextScreen(bobWatch)).options).toEqual(classicGameOptions);
+                expect(lobby(await nextScreen(cyWatch)).games[0]?.options).toEqual(classicGameOptions);
 
-                const denied = await h.hub.setLength(bob, "Full");
-                (await h.hub.setLength(ann, "Full")).throwIfFailed();
+                (await h.hub.setOptions(ann, fullReplenishOnly)).throwIfFailed();
 
-                expect(errorOf(denied)).toBe(notOrganizer);
-                expect(waiting(h.hub.screenFor(ann)).length).toBe("Full");
-                expect(waiting(h.hub.screenFor(bob)).length).toBe("Full");
+                expect(waiting(await nextScreen(bobWatch)).options).toEqual(fullReplenishOnly);
+                expect(lobby(await nextScreen(cyWatch)).games[0]?.options).toEqual(fullReplenishOnly);
+                bobWatch.abort.abort();
+                cyWatch.abort.abort();
+            });
+
+
+            it("refuses a player who is not the organizer and changes nothing", async () => {
+                const h = await openHub();
+                const ann = await newPlayer(h, "Ann");
+                const bob = await newPlayer(h, "Bob");
+                await createClassic(h, ann);
+                (await h.hub.join(bob, waiting(h.hub.screenFor(ann)).id)).throwIfFailed();
+                const screens = [h.hub.screenFor(ann), h.hub.screenFor(bob)];
+                const saved = await records(h);
+
+                const r = await h.hub.setOptions(bob, fullReplenishOnly);
+
+                expect(errorOf(r)).toBe(notOrganizer);
+                expect([h.hub.screenFor(ann), h.hub.screenFor(bob)]).toEqual(screens);
+                expect(await records(h)).toEqual(saved);
+            });
+
+
+            it("refuses drawing from the discard pile without replenishing and changes nothing", async () => {
+                const h = await openHub();
+                const ann = await newPlayer(h, "Ann");
+                await createClassic(h, ann);
+                const screen = h.hub.screenFor(ann);
+                const saved = await records(h);
+
+                const r = await h.hub.setOptions(ann, {
+                    length:      "Short",
+                    drawOptions: { replenish: false, drawFromDiscard: true }
+                });
+
+                expect(errorOf(r)).toBe(describeRejection({ reason: "DrawFromDiscardNeedsReplenish" }));
+                expect(h.hub.screenFor(ann)).toEqual(screen);
+                expect(await records(h)).toEqual(saved);
+            });
+
+
+            it("keeps the options in the started game's config", async () => {
+                const h = await openHub();
+                const ann = await newPlayer(h, "Ann");
+                await createClassic(h, ann);
+                const options: GameOptions = {
+                    length:      "Short",
+                    drawOptions: { replenish: true, drawFromDiscard: false }
+                };
+                (await h.hub.setOptions(ann, options)).throwIfFailed();
+                (await h.hub.addRobot(ann)).throwIfFailed();
+                (await h.hub.startGame(ann)).throwIfFailed();
+
+                const config = (await runningRecord(h)).game.config;
+
+                expect(config.length).toBe("Short");
+                expect(config.drawOptions).toEqual(options.drawOptions);
+            });
+
+
+            it("refuses a change once the game has started", async () => {
+                const h = await openHub();
+                const ann = await newPlayer(h, "Ann");
+                await createClassic(h, ann);
+                (await h.hub.addRobot(ann)).throwIfFailed();
+                (await h.hub.startGame(ann)).throwIfFailed();
+
+                const r = await h.hub.setOptions(ann, fullReplenishOnly);
+
+                expect(errorOf(r)).toBe("The game has already started.");
+                const config = (await runningRecord(h)).game.config;
+                expect(config.length).toBe("Quick");
+                expect(config.drawOptions).toEqual(classicDrawOptions);
             });
 
         });
@@ -711,7 +787,7 @@ describe("Hub", () => {
                 });
                 const ann = await newPlayer(h, "Ann");
                 const bob = await newPlayer(h, "Bob");
-                (await h.hub.createGame(ann, classicDrawOptions)).throwIfFailed();
+                await createClassic(h, ann);
                 const gameId = waiting(h.hub.screenFor(ann)).id;
                 (await h.hub.join(bob, gameId)).throwIfFailed();
                 const quarantine = spyOn(h.store, "quarantineGame").and.callThrough();
@@ -729,7 +805,7 @@ describe("Hub", () => {
                 const h = await openHub();
                 const ann = await newPlayer(h, "Ann");
                 const bob = await newPlayer(h, "Bob");
-                (await h.hub.createGame(ann, classicDrawOptions)).throwIfFailed();
+                await createClassic(h, ann);
                 (await h.hub.join(bob, waiting(h.hub.screenFor(ann)).id)).throwIfFailed();
 
                 const r = await h.hub.startGame(bob);
@@ -742,7 +818,7 @@ describe("Hub", () => {
             it("fails with one seat, asking for a robot", async () => {
                 const h = await openHub();
                 const ann = await newPlayer(h, "Ann");
-                (await h.hub.createGame(ann, classicDrawOptions)).throwIfFailed();
+                await createClassic(h, ann);
 
                 const r = await h.hub.startGame(ann);
 
@@ -766,7 +842,7 @@ describe("Hub", () => {
                 const h = await openHub();
                 const ann = await newPlayer(h, "Ann");
                 const bob = await newPlayer(h, "Bob");
-                (await h.hub.createGame(ann, classicDrawOptions)).throwIfFailed();
+                await createClassic(h, ann);
                 (await h.hub.join(bob, waiting(h.hub.screenFor(ann)).id)).throwIfFailed();
                 const annWatch = watcher(h.hub, ann);
                 const bobWatch = watcher(h.hub, bob);
@@ -907,7 +983,7 @@ describe("Hub", () => {
                 const h = await openHub();
                 const ann = await newPlayer(h, "Ann");
                 const bob = await newPlayer(h, "Bob");
-                (await h.hub.createGame(bob, classicDrawOptions)).throwIfFailed();
+                await createClassic(h, bob);
                 const drive: PlayerCommand = { type: "Drive", card: Card.dist25 };
 
                 expect(errorOf(await h.hub.play(ann, drive))).toBe("You are not in a game.");
@@ -1348,7 +1424,7 @@ describe("Hub", () => {
             it("ends a pending game", async () => {
                 const h = await openHub();
                 const ann = await newPlayer(h, "Ann");
-                (await h.hub.createGame(ann, classicDrawOptions)).throwIfFailed();
+                await createClassic(h, ann);
 
                 (await h.hub.adminEnd(waiting(h.hub.screenFor(ann)).id)).throwIfFailed();
 
@@ -1396,7 +1472,7 @@ describe("Hub", () => {
                 expect(lobby(h.hub.screenFor(ann!)).notice).toBeNull();
                 expect(isOver(playing(h.hub.screenFor(bob!)))).toBeTrue();
                 expect((await runningRecord(h)).left).toEqual([ann!]);
-                (await h.hub.createGame(ann!, classicDrawOptions)).throwIfFailed();
+                await createClassic(h, ann!);
                 (await h.hub.leaveFinished(bob!)).throwIfFailed();
                 expect(h.hub.screenFor(bob!).kind).toBe("Lobby");
                 expect((await records(h)).map((r) => r.state)).toEqual(["Pending"]);
@@ -1413,7 +1489,7 @@ describe("Hub", () => {
                 await playUntil(h, [ann!, bob!], isOver);
                 await startedGame(h, ["Cy"], 1);
                 const dee = await newPlayer(h, "Dee");
-                (await h.hub.createGame(dee, classicDrawOptions)).throwIfFailed();
+                await createClassic(h, dee);
 
                 const list = h.hub.adminList();
 
@@ -1507,7 +1583,7 @@ describe("Hub", () => {
                 const w = watcher(h.hub, ann);
 
                 expect(await nextScreen(w)).toEqual({ kind: "Lobby", notice: null, games: [] });
-                (await h.hub.createGame(ann, classicDrawOptions)).throwIfFailed();
+                (await h.hub.createGame(ann)).throwIfFailed();
                 expect((await nextScreen(w)).kind).toBe("Waiting");
                 (await h.hub.addRobot(ann)).throwIfFailed();
                 expect(waiting(await nextScreen(w)).seats.length).toBe(2);
@@ -1523,7 +1599,7 @@ describe("Hub", () => {
                 await nextScreen(first);
                 await nextScreen(second);
 
-                (await h.hub.createGame(ann, classicDrawOptions)).throwIfFailed();
+                await createClassic(h, ann);
 
                 expect((await nextScreen(first)).kind).toBe("Waiting");
                 expect((await nextScreen(second)).kind).toBe("Waiting");
@@ -1539,7 +1615,7 @@ describe("Hub", () => {
                 const w = watcher(h.hub, bob);
                 await nextScreen(w);
 
-                (await h.hub.createGame(ann, classicDrawOptions)).throwIfFailed();
+                await createClassic(h, ann);
 
                 expect(lobby(await nextScreen(w)).games.length).toBe(1);
                 w.abort.abort();
@@ -1580,7 +1656,7 @@ describe("Hub", () => {
                 const ann = await newPlayer(h, "Ann");
                 const w = watcher(h.hub, ann);
 
-                (await h.hub.createGame(ann, classicDrawOptions)).throwIfFailed();
+                await createClassic(h, ann);
 
                 expect((await nextScreen(w)).kind).toBe("Lobby");
                 expect((await nextScreen(w)).kind).toBe("Waiting");
@@ -1592,7 +1668,7 @@ describe("Hub", () => {
                 const h = await openHub();
                 const ann = await newPlayer(h, "Ann");
                 const bob = await newPlayer(h, "Bob");
-                (await h.hub.createGame(ann, classicDrawOptions)).throwIfFailed();
+                await createClassic(h, ann);
                 (await h.hub.join(bob, waiting(h.hub.screenFor(ann)).id)).throwIfFailed();
                 (await h.hub.cancelPending(ann)).throwIfFailed();
 
@@ -1618,7 +1694,7 @@ describe("Hub", () => {
                 await it.return?.();
 
                 expect(h.hub.watcherCount(ann)).toBe(0);
-                (await h.hub.createGame(bob, classicDrawOptions)).throwIfFailed();
+                await createClassic(h, bob);
                 expect(h.hub.watcherCount(ann)).toBe(0);
             });
 
@@ -1627,14 +1703,14 @@ describe("Hub", () => {
                 const h = await openHub();
                 const ann = await newPlayer(h, "Ann");
                 const bob = await newPlayer(h, "Bob");
-                (await h.hub.createGame(ann, classicDrawOptions)).throwIfFailed();
+                await createClassic(h, ann);
                 (await h.hub.join(bob, waiting(h.hub.screenFor(ann)).id)).throwIfFailed();
                 (await h.hub.cancelPending(ann)).throwIfFailed();
                 const first = watcher(h.hub, bob);
 
                 // Other changes before the first read must not use the notice up.
                 const cy = await newPlayer(h, "Cy");
-                (await h.hub.createGame(cy, classicDrawOptions)).throwIfFailed();
+                await createClassic(h, cy);
                 await new Promise((resolve) => { setTimeout(resolve, 5); });
 
                 expect(lobby(await nextScreen(first)).notice).not.toBeNull();
@@ -1647,7 +1723,7 @@ describe("Hub", () => {
                 const h = await openHub();
                 const ann = await newPlayer(h, "Ann");
                 const bob = await newPlayer(h, "Bob");
-                (await h.hub.createGame(ann, classicDrawOptions)).throwIfFailed();
+                await createClassic(h, ann);
                 (await h.hub.join(bob, waiting(h.hub.screenFor(ann)).id)).throwIfFailed();
                 (await h.hub.cancelPending(ann)).throwIfFailed();
                 const dropped = watcher(h.hub, bob);
@@ -1700,9 +1776,9 @@ describe("Hub", () => {
             it("saves the pending record after each mutation", async () => {
                 const h = await openHub();
                 const ann = await newPlayer(h, "Ann");
-                (await h.hub.createGame(ann, classicDrawOptions)).throwIfFailed();
+                await createClassic(h, ann);
                 (await h.hub.addRobot(ann)).throwIfFailed();
-                (await h.hub.setLength(ann, "Full")).throwIfFailed();
+                (await h.hub.setOptions(ann, { ...classicGameOptions, length: "Full" })).throwIfFailed();
                 await h.hub.flush();
 
                 const { games } = await h.store.loadAll();
@@ -1710,7 +1786,7 @@ describe("Hub", () => {
                 expect(games.length).toBe(1);
                 const record = games[0]?.record;
                 expect(record?.state === "Pending" ? record.pending.seats.length : 0).toBe(2);
-                expect(record?.state === "Pending" ? record.pending.length : "").toBe("Full");
+                expect(record?.state === "Pending" ? record.pending.options.length : "").toBe("Full");
             });
 
 
@@ -1718,8 +1794,8 @@ describe("Hub", () => {
                 const first = await openHub();
                 const ann = await newPlayer(first, "Ann");
                 const bob = await newPlayer(first, "Bob");
-                (await first.hub.createGame(ann, classicDrawOptions)).throwIfFailed();
-                (await first.hub.createGame(bob, classicDrawOptions)).throwIfFailed();
+                await createClassic(first, ann);
+                await createClassic(first, bob);
                 await first.hub.flush();
 
                 const second = await openHub(first.store);
@@ -1736,7 +1812,7 @@ describe("Hub", () => {
                 const ann = await newPlayer(h, "Ann");
                 h.store.saveGame = () => Promise.reject(new Error("disk full"));
 
-                const r = await h.hub.createGame(ann, classicDrawOptions);
+                const r = await h.hub.createGame(ann);
 
                 expect(r.succeeded).toBeTrue();
                 expect(h.hub.screenFor(ann).kind).toBe("Waiting");

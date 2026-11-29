@@ -3,11 +3,11 @@ import * as fs from "node:fs";
 import * as http from "node:http";
 import * as os from "node:os";
 import * as path from "node:path";
-import {
-    classicDrawOptions, defaultDrawOptions, type DrawOptions
-} from "@repo/mille-bornes-core/drawOptions";
 import { chooseCommand } from "@repo/mille-bornes-core/bot";
 import { type GameEvent } from "@repo/mille-bornes-core/events";
+import {
+    classicGameOptions, defaultGameOptions, type GameOptions
+} from "@repo/mille-bornes-core/gameOptions";
 import { GameId } from "@repo/mille-bornes-core/ids";
 import { seededRandom } from "@repo/mille-bornes-core/simulation";
 import { legalPlays } from "@repo/mille-bornes-core/view";
@@ -123,12 +123,12 @@ function isTurnOf(p: ScriptedPlayer): (s: Screen) => boolean {
  * robot's name avoids only the names already seated.
  */
 async function seat(
-    humans:       ReadonlyArray<ScriptedPlayer>,
-    robots:       number,
-    drawOptions?: DrawOptions
+    humans:   ReadonlyArray<ScriptedPlayer>,
+    robots:   number,
+    options?: GameOptions
 ): Promise<GameId> {
     const [organizer, ...others] = humans;
-    (await organizer!.createGame(drawOptions)).throwIfFailed();
+    (await organizer!.createGame(options)).throwIfFailed();
     const waiting = await organizer!.waitFor(isWaitingWith(1));
     const gameId = waiting.kind === "Waiting" ? waiting.pending.id : GameId.create();
     for (const p of others) {
@@ -138,6 +138,11 @@ async function seat(
         (await organizer!.addRobot()).throwIfFailed();
     }
     await Promise.all(humans.map(async (p) => p.waitFor(isWaitingWith(humans.length + robots))));
+    for (const p of humans) {
+        const latest = p.screens.filter((sc) => sc.kind === "Waiting").at(-1);
+        expect(latest?.kind === "Waiting" && latest.pending.options)
+        .toEqual(options ?? defaultGameOptions);
+    }
     return gameId;
 }
 
@@ -309,9 +314,9 @@ describe("end to end", () => {
             { humans: 3, robots: 3 }
         ];
 
-        const optionSets: Array<{ label: string; options?: DrawOptions }> = [
-            { label: "default draw options" },
-            { label: "classic draw options", options: classicDrawOptions }
+        const optionSets: Array<{ label: string; options?: GameOptions }> = [
+            { label: "default game options" },
+            { label: "classic game options", options: classicGameOptions }
         ];
 
         for (const { label, options } of optionSets) {
@@ -344,7 +349,7 @@ describe("end to end", () => {
                     people.forEach((p, i) => { expectNoLeaks(p, i === 0, people); });
 
                     // A human is offered the draw step only when drawing from the
-                    // discard pile is on (the router turns both options on).
+                    // discard pile is on (a new game starts with both options on).
                     const drawSteps = people.map((p) => {
                         return p.screens.filter((sc) => {
                             return isPlaying(sc) && sc.view.phase.kind === "Drawing";

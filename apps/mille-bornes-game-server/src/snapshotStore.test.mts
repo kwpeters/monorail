@@ -4,6 +4,7 @@ import path from "node:path";
 import { shuffleDeck } from "@repo/mille-bornes-core/deck";
 import { type Seat } from "@repo/mille-bornes-core/game";
 import { classicDrawOptions } from "@repo/mille-bornes-core/drawOptions";
+import { classicGameOptions } from "@repo/mille-bornes-core/gameOptions";
 import { GameId, PlayerId } from "@repo/mille-bornes-core/ids";
 import { applyPendingCommand, beginGame, createPending } from "@repo/mille-bornes-core/pendingGame";
 import { PlayerName } from "@repo/mille-bornes-core/playerName";
@@ -28,7 +29,7 @@ const bob = seat("Bob", "Robot");
 
 
 function pendingRecord(id: GameId = GameId.create()): Extract<GameRecord, { state: "Pending" }> {
-    const pending = applyPendingCommand(createPending(id, ann, classicDrawOptions), ann.id, { type: "AddRobot", seat: bob })
+    const pending = applyPendingCommand(createPending(id, ann, classicGameOptions), ann.id, { type: "AddRobot", seat: bob })
     .throwIfFailed();
     return { format: 1, state: "Pending", pending };
 }
@@ -516,33 +517,44 @@ describe("FileSnapshotStore", () => {
             });
 
 
-            it("loads a pending game and a running game saved without draw options in classic mode", async () => {
+            it("loads a pending game saved before game options with its length and the classic draw options", async () => {
                 await store.loadAll();
                 const pending = pendingRecord();
-                const running = runningRecord();
                 const oldPending = wire(pending);
-                delete (oldPending.pending as Record<string, unknown>).drawOptions;
+                const oldBody = oldPending.pending as Record<string, unknown>;
+                delete oldBody.options;
+                oldBody.length = "Short";
+                await fs.writeFile(gameFile(recordId(pending)), JSON.stringify(oldPending));
+
+                const loaded = await store.loadAll();
+
+                expect(logger.lines.filter((l) => l.startsWith("WARN"))).toEqual([]);
+                const got = loaded.games.find((g) => g.id === recordId(pending))?.record;
+                expect(got?.state === "Pending" && got.pending.options)
+                .toEqual({ length: "Short", drawOptions: classicDrawOptions });
+                expect(got?.state === "Pending" && got.pending.seats).toEqual(pending.pending.seats);
+            });
+
+
+            it("loads a running game saved without draw options in classic mode", async () => {
+                await store.loadAll();
+                const running = runningRecord();
                 const oldRunning = wire(running);
                 const oldGame = oldRunning.game as Record<string, unknown>;
                 delete (oldGame.config as Record<string, unknown>).drawOptions;
                 delete oldGame.outOfPlay;
                 delete oldGame.reshuffles;
-                await fs.writeFile(gameFile(recordId(pending)), JSON.stringify(oldPending));
                 await fs.writeFile(gameFile(recordId(running)), JSON.stringify(oldRunning));
 
                 const loaded = await store.loadAll();
 
-                expect(loaded.games.length).toBe(2);
+                expect(loaded.games.length).toBe(1);
                 expect(logger.lines.filter((l) => l.startsWith("WARN"))).toEqual([]);
-                const byId = (r: GameRecord): GameRecord | undefined => {
-                    return loaded.games.find((g) => g.id === recordId(r))?.record;
-                };
-                expect(byId(pending)).toEqual(pending);
-                const gotRunning = byId(running);
-                expect(gotRunning).toEqual(running);
-                expect(gotRunning?.state === "Running" && gotRunning.game.config.drawOptions)
+                const got = loaded.games.find((g) => g.id === recordId(running))?.record;
+                expect(got).toEqual(running);
+                expect(got?.state === "Running" && got.game.config.drawOptions)
                 .toEqual(classicDrawOptions);
-                expect(gotRunning?.state === "Running" && [gotRunning.game.outOfPlay, gotRunning.game.reshuffles])
+                expect(got?.state === "Running" && [got.game.outOfPlay, got.game.reshuffles])
                 .toEqual([[], 0]);
             });
 

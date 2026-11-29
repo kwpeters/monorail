@@ -3,7 +3,7 @@ import { type Result } from "@repo/depot/result";
 import { discriminatedResultSchema } from "@repo/depot/schemaUtility";
 import { chooseCommand } from "@repo/mille-bornes-core/bot";
 import { type PlayerCommand } from "@repo/mille-bornes-core/commands";
-import { type DrawOptions } from "@repo/mille-bornes-core/drawOptions";
+import { type GameOptions } from "@repo/mille-bornes-core/gameOptions";
 import { type GameId, PlayerId } from "@repo/mille-bornes-core/ids";
 import { PlayerName } from "@repo/mille-bornes-core/playerName";
 import { type PlayerView } from "@repo/mille-bornes-core/view";
@@ -41,11 +41,11 @@ export interface ScriptedPlayer {
     readonly screens:       ReadonlyArray<Screen>;
 
     /**
-     * @param drawOptions - The game's draw options; none sends no input, and
-     * the server then turns both options on
-     * @returns The outcome of `lobby.createGame`
+     * @param options - The game's options; none leaves the defaults
+     * @returns The outcome of `lobby.createGame`, or if that succeeded and
+     * options were given, of `pending.setOptions`
      */
-    createGame(drawOptions?: DrawOptions): Promise<Result<void, string>>;
+    createGame(options?: GameOptions): Promise<Result<void, string>>;
 
     /**
      * @param gameId - The game to join
@@ -220,12 +220,19 @@ export async function connectScriptedPlayer(
         });
     };
 
+    const createGame = async (options?: GameOptions): Promise<Result<void, string>> => {
+        const created = await call(client.lobby.createGame.mutate());
+        return created.failed || options === undefined ?
+            created :
+            call(client.pending.setOptions.mutate({ options }));
+    };
+
     const player: ScriptedPlayer = {
         playerId,
         name,
         authorization,
         screens,
-        createGame: async (o) => call(client.lobby.createGame.mutate(o && { drawOptions: o })),
+        createGame: async (o) => createGame(o),
         join:       async (gameId) => call(client.lobby.join.mutate({ gameId })),
         addRobot:   async () => call(client.pending.addRobot.mutate()),
         start:      async () => call(client.pending.start.mutate()),

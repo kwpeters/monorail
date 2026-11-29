@@ -293,7 +293,7 @@ no core source mentions `SetLength`;
   - `app.test.mts` `newPendingGame()` calls `createGame(id)`;
     `runningGames.test.mts` and `snapshotStore.test.mts` pass `classicGameOptions` to `createPending`.
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
   - Hub, `describe("createGame()")`: `"opens the game with the default options"`;
     the old `"refuses drawing from the discard pile without replenishing"` and `"keeps the options in the waiting room and in the started game's config"` move to `setOptions()`.
   - Hub, `describe("setOptions()")`, replacing `setLength()`:
@@ -319,17 +319,17 @@ no core source mentions `SetLength`;
   - End-to-end: `optionSets` becomes `Array<{ label: string; options?: GameOptions }>` with `classicGameOptions`;
     `seat(humans, robots, options?: GameOptions)` passes them to `createGame`,
     and before the start every human's latest Waiting screen has `pending.options` equal to `options ?? defaultGameOptions`.
-- [ ] **Step 2: Build core, run `npm test -w @repo/mille-bornes-game-server`; expect the new tests to FAIL.**
-- [ ] **Step 3: Implement**, and update `README.md`:
+- [x] **Step 2: Build core, run `npm test -w @repo/mille-bornes-game-server`; expect the new tests to FAIL.**
+- [x] **Step 3: Implement**, and update `README.md`:
   the `lobby.createGame` row's input becomes `none`;
   a `pending.setOptions` row (`{ options }`, "The organizer sets the length and draw rules.") replaces `pending.setLength`;
   the paragraph under the table says that a new game starts with Quick and both draw options on,
   that `pending.setOptions` takes `{ length, drawOptions }` until the game starts,
   and drops "The options are fixed for the game."
-- [ ] **Step 4: Verify.**
+- [x] **Step 4: Verify.**
   The server suite passes; lint and type-check of the server are clean;
   `npm run build -w @repo/mille-bornes-game-server` succeeds.
-- [ ] **Step 5: Commit** `feat(game-server): set the game options in the waiting room`.
+- [x] **Step 5: Commit** `feat(game-server): set the game options in the waiting room`.
 
 **Done when:** the server suite passes with the tests above, including both whole-game runs;
 no server source mentions `setLength` or `SetLength`;

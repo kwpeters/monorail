@@ -1,7 +1,7 @@
 import { NoneOption, Option, SomeOption } from "@repo/depot/option";
 import { discriminatedResultSchema } from "@repo/depot/schemaUtility";
 import { type PlayerCommand } from "@repo/mille-bornes-core/commands";
-import { classicDrawOptions, defaultDrawOptions } from "@repo/mille-bornes-core/drawOptions";
+import { classicGameOptions, defaultGameOptions, type GameOptions } from "@repo/mille-bornes-core/gameOptions";
 import { GameId, PlayerId } from "@repo/mille-bornes-core/ids";
 import { describeRejection } from "@repo/mille-bornes-core/rejection";
 import { seededRandom } from "@repo/mille-bornes-core/simulation";
@@ -219,7 +219,7 @@ describe("router", () => {
                 ["pending.addRobot", (c) => c.pending.addRobot()],
                 ["pending.removeSeat", (c) => c.pending.removeSeat({ seat: someId })],
                 ["pending.swapSeats", (c) => c.pending.swapSeats({ a: someId, b: someId })],
-                ["pending.setLength", (c) => c.pending.setLength({ length: "Quick" })],
+                ["pending.setOptions", (c) => c.pending.setOptions({ options: defaultGameOptions })],
                 ["pending.start", (c) => c.pending.start()],
                 ["game.play", (c) => c.game.play({ type: "CallExtension" })],
                 ["game.end", (c) => c.game.end()],
@@ -278,14 +278,19 @@ describe("router", () => {
             const h = await openHarness();
             const ann = await signUp(h, "Ann");
             const bob = await signUp(h, "Bob");
-            await ann.caller.lobby.createGame({ drawOptions: classicDrawOptions });
+            await ann.caller.lobby.createGame();
             const bad = async (p: Promise<unknown>): Promise<void> => {
                 expect((await codeOf(p))?.code).toBe("BAD_REQUEST");
             };
             await bad(bob.caller.lobby.join({ gameId: "nope" }));
             await bad(ann.caller.pending.swapSeats({ a: "x", b: ann.id }));
             await bad(ann.caller.pending.removeSeat({ seat: "x" }));
-            await bad(ann.caller.pending.setLength({ length: "Huge" as "Quick" }));
+            await bad(ann.caller.pending.setOptions({
+                options: { ...defaultGameOptions, length: "Huge" as "Quick" }
+            }));
+            await bad(ann.caller.pending.setOptions({
+                options: { ...defaultGameOptions, extra: 1 }
+            }));
             await bad(ann.caller.game.play({ type: "Drive", card: "Roll" }));
             await bad(ann.caller.game.play({ type: "CallExtension", extra: 1 }));
             await bad(ann.caller.game.play({ card: "Roll" }));
@@ -298,50 +303,57 @@ describe("router", () => {
     });
 
 
-    describe("draw options", () => {
+    describe("game options", () => {
 
-        it("opens a game with both options on when no options are sent", async () => {
+        it("opens a game with the default options when createGame is called", async () => {
             const h = await openHarness();
             const ann = await signUp(h, "Ann");
 
             expect(await ann.caller.lobby.createGame()).toEqual(succeeded);
 
-            expect(waitingOf(h.hub.screenFor(ann.id)).drawOptions).toEqual(defaultDrawOptions);
+            expect(waitingOf(h.hub.screenFor(ann.id)).options).toEqual(defaultGameOptions);
         });
 
 
-        it("shows each game's draw options in the lobby list", async () => {
+        it("shows each game's options in the lobby list", async () => {
             const h = await openHarness();
             const ann = await signUp(h, "Ann");
             const bea = await signUp(h, "Bea");
             const cy = await signUp(h, "Cy");
             const dee = await signUp(h, "Dee");
-            const replenishOnly = { replenish: true, drawFromDiscard: false };
-            await ann.caller.lobby.createGame({ drawOptions: classicDrawOptions });
-            await bea.caller.lobby.createGame({ drawOptions: replenishOnly });
+            const replenishOnly: GameOptions = {
+                length:      "Full",
+                drawOptions: { replenish: true, drawFromDiscard: false }
+            };
+            await ann.caller.lobby.createGame();
+            await bea.caller.lobby.createGame();
             await cy.caller.lobby.createGame();
+            await ann.caller.pending.setOptions({ options: classicGameOptions });
+            await bea.caller.pending.setOptions({ options: replenishOnly });
 
             const screen = h.hub.screenFor(dee.id);
 
-            const listed = screen.kind === "Lobby" ? screen.games.map((g) => g.drawOptions) : [];
+            const listed = screen.kind === "Lobby" ? screen.games.map((g) => g.options) : [];
             expect(listed).toEqual(jasmine.arrayWithExactContents([
-                classicDrawOptions, replenishOnly, defaultDrawOptions
+                classicGameOptions, replenishOnly, defaultGameOptions
             ]));
         });
 
 
-        it("refuses the discard pile without replenishing", async () => {
+        it("refuses drawing from the discard pile without replenishing with a plain message", async () => {
             const h = await openHarness();
             const ann = await signUp(h, "Ann");
+            await ann.caller.lobby.createGame();
 
-            const r = await ann.caller.lobby.createGame({
-                drawOptions: { replenish: false, drawFromDiscard: true }
+            const r = await ann.caller.pending.setOptions({
+                options: { length: "Quick", drawOptions: { replenish: false, drawFromDiscard: true } }
             });
 
             expect(r).toEqual({
                 succeeded: false,
                 error:     describeRejection({ reason: "DrawFromDiscardNeedsReplenish" })
             });
+            expect(waitingOf(h.hub.screenFor(ann.id)).options).toEqual(defaultGameOptions);
         });
 
     });
@@ -373,7 +385,8 @@ describe("router", () => {
             const h = await openHarness();
             const ann = await signUp(h, "Ann");
             const bob = await signUp(h, "Bob");
-            expect(await ann.caller.lobby.createGame({ drawOptions: classicDrawOptions })).toEqual(succeeded);
+            expect(await ann.caller.lobby.createGame()).toEqual(succeeded);
+            expect(await ann.caller.pending.setOptions({ options: classicGameOptions })).toEqual(succeeded);
             const gameId = waitingId(h.hub.screenFor(ann.id));
             expect(await bob.caller.lobby.join({ gameId })).toEqual(succeeded);
             expect(await ann.caller.pending.addRobot()).toEqual(succeeded);

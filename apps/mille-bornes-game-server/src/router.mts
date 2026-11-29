@@ -1,8 +1,7 @@
 import { Option } from "@repo/depot/option";
 import { resultToWire, type ResultWire } from "@repo/depot/schemaUtility";
 import { unwrapOrAddIssue } from "@repo/depot/zodHelpers";
-import { defaultDrawOptions, drawOptionsSchema } from "@repo/mille-bornes-core/drawOptions";
-import { gameLengthSchema } from "@repo/mille-bornes-core/game";
+import { gameOptionsSchema } from "@repo/mille-bornes-core/gameOptions";
 import { GameId, PlayerId } from "@repo/mille-bornes-core/ids";
 import { playerCommandSchema } from "@repo/mille-bornes-core/schemas";
 import { initTRPC, TRPCError } from "@trpc/server";
@@ -76,11 +75,8 @@ const sessionRouter = t.router({
 
 
 const lobbyRouter = t.router({
-    createGame: authed
-    .input(z.object({ drawOptions: drawOptionsSchema }).optional())
-    .mutation(async ({ ctx, input }) => {
-        const drawOptions = input?.drawOptions ?? defaultDrawOptions;
-        return resultToWire(await ctx.hub.createGame(ctx.player, drawOptions));
+    createGame: authed.mutation(async ({ ctx }) => {
+        return resultToWire(await ctx.hub.createGame(ctx.player));
     }),
 
     join: authed
@@ -114,10 +110,10 @@ const pendingRouter = t.router({
         return resultToWire(await ctx.hub.swapSeats(ctx.player, input.a, input.b));
     }),
 
-    setLength: authed
-    .input(z.object({ length: gameLengthSchema }))
+    setOptions: authed
+    .input(z.object({ options: gameOptionsSchema }))
     .mutation(async ({ ctx, input }) => {
-        return resultToWire(await ctx.hub.setLength(ctx.player, input.length));
+        return resultToWire(await ctx.hub.setOptions(ctx.player, input.options));
     }),
 
     start: authed.mutation(async ({ ctx }) => resultToWire(await ctx.hub.startGame(ctx.player)))
