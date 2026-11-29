@@ -24,7 +24,7 @@ The old projects are deleted at the end.
 
 - Phone-first browser play: each player opens the server URL, usually by scanning a QR code the server displays.
 - A lobby listing pending games; any player can create one and becomes its organizer (and a participant).
-- The organizer can add and remove robot players, arrange teams, choose the game length, and start the game.
+- The organizer can add and remove robot players, arrange teams, choose the game options (the length and the draw rules), and start the game.
 - A game can start with 2, 3, 4, or 6 seats in total (the rulebook's player counts), counting robots, so 1 to 6 humans plus robots; the teams follow from the seat count.
 - Each player sees the shared table (every team's miles, status, and safeties), whose turn it is, and their own hand.
 - Official Mille Bornes rules (see "Rules baseline" and `rules.md`), including Coup Fourre, with the Coup Fourre window described below.
@@ -226,7 +226,8 @@ Everyone can see who is deciding, so there is no hidden information here.
 
 Decided with the owner on 2026-11-28.
 Two per-game options change what happens to discards and where a player draws from.
-The organizer chooses them in the lobby when creating a game,
+The organizer chooses them in the waiting room before the game starts
+(see "Game options in the waiting room"),
 the waiting room shows them to everyone,
 and they are stored in the game's config.
 Both are on for a new game.
@@ -240,7 +241,7 @@ Both off is **classic mode**: the rules described everywhere else in this docume
 - **The link.**
   Drawing from the discard pile requires the replenish option.
   Turning on "Allow draw from discard pile" turns on "Discard pile replenishes draw pile",
-  and the create form keeps the replenish option on and disabled while drawing from the discard pile is on.
+  and the organizer's waiting room keeps the replenish option on and disabled while drawing from the discard pile is on.
   A config with `drawFromDiscard` on and `replenish` off is invalid:
   snapshot decoding, the server and the engine refuse it.
 - **Old games.**
@@ -372,13 +373,84 @@ the others are design choices that were not put to the owner.
 - **The race result says how an exhausted race ended**
   (`cause: "NoPlays" | "DeckRanOut"`, defaulting to `NoPlays` for old snapshots),
   because the summary is rendered from the result, also after a reconnect.
-- **Where "on by default" lives.**
-  The core functions and the hub take the options explicitly;
-  the default is the create form's initial state and the API's value when a client sends none.
+- **Where "on by default" lives** (revised on 2026-11-29).
+  The core functions take the options explicitly;
+  `Hub.createGame()` opens every new game with `defaultGameOptions`.
   Test helpers pin classic mode, so existing seeded fixtures do not move.
-- **The options are fixed at creation.**
-  The waiting room shows them but has no control to change them.
+- **The options are fixed at creation** (reversed on 2026-11-29 by the owner).
+  The organizer now sets them in the waiting room until the game starts;
+  see "Game options in the waiting room".
 - **The lobby list** marks a game that uses classic rules.
+
+### Game options in the waiting room
+
+Decided with the owner on 2026-11-29.
+The owner found it odd that the lobby's create form asked for the draw rules
+while the waiting room ("Your game") asked for the length and the seats.
+All game options are now configured in one place,
+and the domain holds them in one object.
+
+This reverses the owner's earlier answer 5 in `plan-5-draw-options.md`
+("The options are fixed when the game is created").
+
+#### Decided with the owner
+
+- **One place.**
+  The organizer sets every game option in the waiting room until the game starts;
+  joiners see them read-only, as they already see the length.
+  The lobby's "Start a new game" keeps no options:
+  it creates a game with the default options.
+- **One domain object.**
+  `GameOptions` holds all the options of a game that has not started.
+
+#### Calls made by the author
+
+- **`GameOptions` is `{ length: GameLength; drawOptions: DrawOptions }`.**
+  `DrawOptions` stays a sub-object,
+  so its link rule (`drawFromDiscard` needs `replenish`), `setDrawOption()`, `validateDrawOptions()` and their tests stay as they are.
+  `defaultGameOptions` is Quick with both draw options on, the defaults of today.
+  `validateGameOptions()` is the one home of the link rule for the lobby.
+  `PendingGame`, `PendingView` and `PendingSummary` carry one field `options`
+  instead of `length` and `drawOptions`.
+- **One command, `SetOptions { options }`, replaces `SetLength`.**
+  Organizer only, while the game is pending, validated with `validateGameOptions()`.
+  The client sends the whole object,
+  computed from the waiting room's current options with `setDrawOption()` or a new length.
+- **The running game is not unified.**
+  `GameConfig` keeps its flat `length` and `drawOptions`,
+  and `readiness()` maps `options` onto them.
+- **Old pending snapshots load.**
+  A pending game saved with `length` and `drawOptions` decodes into `options`;
+  one saved without `drawOptions` gets the classic draw options, as today.
+  New snapshots write `options`.
+- **The API.**
+  `lobby.createGame` takes no input,
+  and `pending.setOptions` replaces `pending.setLength`,
+  with the same authorization and the same live update of every viewer's waiting room and of the lobby list.
+  A refused change changes nothing and returns the plain rejection text.
+- **The organizer's waiting room** gets a "Game options" section:
+  the existing length buttons, then the "Draw rules" checkboxes moved from the create form, with the same texts and the same link behavior.
+  The controls show the server's state, so a refused change snaps back and everyone sees the same options.
+  The prose lines (the length line and `describeDrawOptions()`) stay under the controls for the organizer
+  and are all a joiner sees.
+
+#### Approaches considered
+
+- **Flat fields or a nested object: nested.**
+  Flat fields on `PendingGame` (`length`, `replenish`, `drawFromDiscard`) would spread the link rule over more code;
+  a nested `drawOptions` keeps every existing draw-options helper and test.
+- **A whole-object command or one command per option: whole object.**
+  Per-option commands (`SetLength`, `SetDrawOption`) would need the link rule applied on the server for each,
+  and two of them can interleave.
+  The whole object keeps the rule in `validateGameOptions()` and makes the command idempotent.
+  The cost: a change is computed from the options the organizer's phone last showed,
+  so a second tap made after the first reply but before the new screen arrives can undo the first change.
+  There is one editor and the window is narrow (the hub publishes the screen before it answers), so this is accepted.
+- **Unify the running game's `GameConfig` too: rejected.**
+  The classic replay pin (`classicReplay.test.mts`), saved running games and every engine path read `config.length` and `config.drawOptions`;
+  changing them would move every seeded fixture for no gain to the player.
+- **Keep the options settable on the create form as well: rejected.**
+  Two places to set the same thing is the oddity the owner asked to remove.
 
 ### Rules baseline
 

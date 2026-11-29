@@ -98,7 +98,7 @@ These came from the rulebook and replace what `design.md` and the first plan dra
   the team with the most miles wins (or it is a tie).
   With cards still in the draw pile the race goes on,
   because drawing changes what players hold.
-- **Draw options** (chosen by the organizer when creating a game; both on for a new game).
+- **Draw options** (chosen by the organizer in the waiting room before the game starts; both on for a new game).
   - "Discard pile replenishes draw pile" (`replenish`) and "Allow draw from discard pile" (`drawFromDiscard`).
     The second requires the first: turning it on turns the first on, and a game with only the second is refused.
     Both off is **classic mode**, the rulebook's rules as described above.
