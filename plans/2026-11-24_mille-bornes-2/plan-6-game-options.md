@@ -365,7 +365,9 @@ no server source mentions `setLength` or `SetLength`;
     A new length sends `{ options: { ...pending.options, length } }` (only when it differs, as today);
     `DrawRules` sends `{ options: { ...pending.options, drawOptions } }`;
     both go through the existing `run()`, so its in-flight guard and error line apply.
-    The length line and `describeDrawOptions()` stay under the section.
+    The length line stays under the section.
+    The organizer's room does NOT repeat the draw rules as text (the owner's answer 1):
+    only the joiner's room shows `describeDrawOptions()`.
   - `JoinerRoom`: the same two lines from `pending.options`; no controls.
   - `pendingFixtures.mts` keeps its `length?` and `drawOptions?` inputs
     and passes `{ length: length ?? "Quick", drawOptions: drawOptions ?? classicDrawOptions }` to `createPending`
@@ -386,6 +388,9 @@ no server source mentions `setLength` or `SetLength`;
     - `"turns replenishing off when drawing from the discard pile is off"`: from replenish only, both off are sent.
     - `"shows the server's options until a new screen arrives"`: with `setOptions` answering `failWire("Nope")`, the tapped box keeps its state and the alert says "Nope".
     - `"sends one change for two quick taps and disables the options meanwhile"` (`neverSettles()`; one call; every checkbox and length button disabled).
+  - `WaitingScreen.test.tsx`, organizer: `"does not repeat the draw rules as text under the checkboxes"`
+    (`queryByText(describeDrawOptions(...))` is null in the organizer's room; the checkboxes carry the rules).
+    Update the existing organizer test that expects the `describeDrawOptions()` text.
   - `WaitingScreen.test.tsx`, joiner:
     `"shows the joiner the options as text, without controls"` (no checkbox, no group "Game length"; the length line and the `describeDrawOptions()` text).
   - The existing `setLength` tests become the length cases above.
@@ -455,9 +460,10 @@ and every other spec calls `createGame(page)`; none needs a change.
 
 ---
 
-## Open questions for the owner
+## Owner's answers to the open questions
 
-1. The organizer's room keeps the prose line for the draw rules under the checkboxes, which repeats them.
-   Keep it, or show it to joiners only?
-2. When the organizer changes an option, joiners' screens update silently.
-   Do you want a visible cue (a highlight, or a short note such as "The organizer changed the draw rules")?
+1. **The prose line for the draw rules:** joiners only.
+   The organizer's room shows the checkboxes and no repeated text.
+2. **A cue when the organizer changes an option:** a visible highlight that fades away would be nice,
+   but it is very low priority and is not part of this plan.
+   Joiners' screens update silently, as the length does today.
