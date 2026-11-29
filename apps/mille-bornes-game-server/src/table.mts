@@ -222,7 +222,7 @@ export class Table {
                 break;
             case "Drawing":
                 // A robot draws in half the usual time; a human has no timer.
-                this.robotTurn(g, this.robotDelay(2));
+                this.robotTurn(g, 2);
                 break;
             case "Replenishing":
                 this.after("Replenish", 0, () => this.system(g, {
@@ -247,14 +247,15 @@ export class Table {
 
 
     // The robot deciding the turn, draw step or Extension offer, if any, plays
-    // after `ms` (default: the usual random delay).
-    private robotTurn(g: Game, ms: number = this.robotDelay()): void {
+    // after the usual random delay divided by `divisor`.  The delay is drawn
+    // only once a robot decides, so a human's turn does not consume `rand`.
+    private robotTurn(g: Game, divisor = 1): void {
         const found = Option.fromNullable(deciders(g).find((p) => p.seat.kind === "Robot"));
         if (found.isNone) {
             return;
         }
         const robot = found.value;
-        this.after("Robot", ms, () => {
+        this.after("Robot", this.robotDelay(divisor), () => {
             const move = Option.fromNullable(robotMoves(g, this._opts.rand)[0]);
             if (move.isNone) {
                 return new FailedResult(

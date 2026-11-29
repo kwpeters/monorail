@@ -178,9 +178,9 @@ export interface FileSnapshotStoreOptions {
 }
 
 
-// Waits before the second and third rename attempts.  Windows antivirus and
+// Waits before the second to fifth rename attempts.  Windows antivirus and
 // indexers briefly lock a file that was just written.
-const renameRetryDelaysMs = [10, 30];
+const renameRetryDelaysMs = [10, 30, 100, 300];
 const lockedCodes = new Set(["EPERM", "EBUSY", "EACCES"]);
 
 

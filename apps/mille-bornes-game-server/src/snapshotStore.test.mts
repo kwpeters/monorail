@@ -384,13 +384,13 @@ describe("FileSnapshotStore", () => {
             });
 
 
-            it("gives up after three locked attempts", async () => {
-                const flaky = flakyRename(["EACCES", "EACCES", "EACCES", "EACCES"]);
+            it("gives up after five locked attempts", async () => {
+                const flaky = flakyRename(Array<string>(6).fill("EACCES"));
                 const s = new FileSnapshotStore(dir, logger, { rename: flaky.rename });
 
                 await expectAsync(s.saveSessions([session])).toBeRejected();
 
-                expect(flaky.calls()).toBe(3);
+                expect(flaky.calls()).toBe(5);
             });
 
 
