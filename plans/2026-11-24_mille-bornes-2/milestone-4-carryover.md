@@ -84,10 +84,6 @@ Measured in the final gate:
 The organizer sets the length and the draw rules in the waiting room.
 Things to check on a phone, and small follow-ups:
 
-- **Length button wraps at 320 px:**
-  the organizer's selected "✓ Quick" length button wraps onto two lines at 320 px.
-  The CSS is older than plan 6 (`.length-picker .button` in `apps/mille-bornes-web/src/styles.css`);
-  `white-space: nowrap` would fix it.
 - **Focus drops while a change is in flight:**
   the controls are disabled while a change is sent,
   so the focused control loses keyboard focus to the page.

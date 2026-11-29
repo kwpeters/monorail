@@ -426,6 +426,8 @@ svg {
 
 .length-picker .button {
     flex: 1;
+    white-space: nowrap;
+    padding-inline: var(--space-2);
 }
 
 .button.selected {
