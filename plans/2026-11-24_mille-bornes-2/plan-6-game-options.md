@@ -30,7 +30,7 @@ Status is `not started`, `in progress`, or `done (<short commit hashes>)`.
 | ------------------------------------------------- | -------------- |
 | 1. Core: `GameOptions` and `SetOptions`           | done (480964e) |
 | 2. Server: hub, router, scripted client, README   | done (c63ba7d) |
-| 3. Web: lobby form and the organizer's options    | not started    |
+| 3. Web: lobby form and the organizer's options    | done (68c134f) |
 | 4. Web end-to-end: the helper and an options spec | not started    |
 | 5. Docs and the full gate                         | not started    |
 
@@ -74,7 +74,9 @@ Ignore the old projects `packages/mille-bornes-shared`, `packages/mille-bornes-e
 - Per package (`<pkg>` is `@repo/mille-bornes-core`, `@repo/mille-bornes-game-server` or `@repo/mille-bornes-web`):
   `npm test -w <pkg>`, `npm run lint -w <pkg>`, `npm run type-check -w <pkg>`, `npm run build -w <pkg>`.
 - One test file: `npm test -w @repo/mille-bornes-core -- src/gameOptions.test.mts`
-  (the same form for the server; for the web, `npm test -w @repo/mille-bornes-web -- src/screens/WaitingScreen.test.tsx`).
+  (the same form for the server; for the web run it from inside `apps/mille-bornes-web`:
+  `npx vitest run src/screens/WaitingScreen.test.tsx`,
+  because `npm test -w @repo/mille-bornes-web -- <file>` fails from the repo root).
 - Web end-to-end: `npm run e2e -w @repo/mille-bornes-web` (builds first; one spec: append `-- gameOptions.spec.ts`).
   If Chromium is missing, run `npx playwright install chromium` once.
 - Core and the server are consumed through `dist` at run time, while type-checks read their sources.
