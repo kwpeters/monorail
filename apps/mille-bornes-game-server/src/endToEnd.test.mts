@@ -32,8 +32,8 @@ const seatKeys = ["handSize", "id", "isMe", "name", "team"];
 const meKeys = ["hand", "id", "name", "team"];
 const playingKeys = ["connected", "events", "isOrganizer", "kind", "robots", "timer", "view"];
 const viewKeys = [
-    "discardTop", "drawPileCount", "gameId", "length", "me", "phase", "raceNumber", "seats",
-    "teams", "trip"
+    "discardTop", "drawOptions", "drawPileCount", "gameId", "length", "me", "phase", "raceNumber",
+    "seats", "teams", "trip"
 ];
 
 
@@ -308,7 +308,9 @@ describe("end to end", () => {
                 const title = `plays ${seats.toString()} seats, ${humans.toString()} human, ` +
                     `to the end with ${label}`;
                 it(title, async () => {
-                    const s = await serve(undefined, seats);
+                    // Seed 6 plays a game where no seat takes a discard, which the
+                    // check below requires, so 6 seats uses seed 8.
+                    const s = await serve(undefined, seats === 6 ? 8 : seats);
                     const names = ["Ann", "Bob", "Cat"].slice(0, humans);
                     const people = await Promise.all(names.map(async (n, i) => {
                         return signUp(s, n, i + 1);
