@@ -26,13 +26,13 @@ Update this table, and tick the step checkboxes,
 in the same commit that completes each task (or in a docs commit right after it).
 Status is `not started`, `in progress`, or `done (<short commit hashes>)`.
 
-| Task                                              | Status      |
-| ------------------------------------------------- | ----------- |
-| 1. Core: `GameOptions` and `SetOptions`           | not started |
-| 2. Server: hub, router, scripted client, README   | not started |
-| 3. Web: lobby form and the organizer's options    | not started |
-| 4. Web end-to-end: the helper and an options spec | not started |
-| 5. Docs and the full gate                         | not started |
+| Task                                              | Status         |
+| ------------------------------------------------- | -------------- |
+| 1. Core: `GameOptions` and `SetOptions`           | done (480964e) |
+| 2. Server: hub, router, scripted client, README   | not started    |
+| 3. Web: lobby form and the organizer's options    | not started    |
+| 4. Web end-to-end: the helper and an options spec | not started    |
+| 5. Docs and the full gate                         | not started    |
 
 **Resuming.**
 Read the Progress table,
