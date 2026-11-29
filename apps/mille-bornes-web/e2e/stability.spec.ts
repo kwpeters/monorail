@@ -313,6 +313,7 @@ for (const [name, size] of sizes) {
         const ann = await openPhone(size);
         await enterName(ann, "Ann");
         let seen = false;
+        let games = 0;
         // Whether a robot hits Ann is up to the cards, so a game that ends
         // without a hit is followed by another, until the time for new games
         // is up (the test's own timeout bounds the last game).  Classic: a
@@ -329,12 +330,16 @@ for (const [name, size] of sizes) {
             if (game === 0) {
                 await watchTable(ann);
             }
+            games++;
             seen = await playUntilBanner(ann);
         }
-        expect(seen, "a hazard alert came and went in one of the games").toBe(true);
-
         const { opens, closes } = await ann.evaluate(() => (window as unknown as WatchedWindow).stability);
         const opened = opens.filter((o) => o.countdown !== null);
+        expect(
+            seen,
+            `a hazard alert came and went in one of the games (${games.toString()} games played, ` +
+            `${opened.length.toString()} banners opened, ${closes.length.toString()} closed)`
+        ).toBe(true);
         expect(opened.some(isAlert), "a banner showed the hazard alert").toBe(true);
         // The hand may grow: the card that answers the hazard gets a badge.
         const table = ["top-bar", "draw-pile", "discard-pile", "team-0", "team-1"];
