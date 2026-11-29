@@ -19,24 +19,33 @@ export async function enterName(page: Page, name: string): Promise<void> {
 
 
 /**
- * Starts a new game from the lobby and waits for the organizer's room.
+ * Starts a new game from the lobby and waits for the organizer's room.  The
+ * game starts with the default options; they are set in the waiting room, so
+ * `classic` taps the boxes there.
  * @param page - A phone in the lobby
  * @param options - `classic` turns both draw options off, so that every turn
- * starts with an automatic draw (default: both on, as the form offers them)
- * @returns Once the organizer's waiting room shows
+ * starts with an automatic draw (default: both on)
+ * @returns Once the organizer's waiting room shows the draw options off
  */
 export async function createGame(
     page:    Page,
     options: { classic?: boolean } = {}
 ): Promise<void> {
-    if (options.classic === true) {
-        // Drawing from the discard pile first: while it is on, the other is
-        // checked and disabled.
-        await page.getByLabel("Allow draw from discard pile").uncheck();
-        await page.getByLabel("Discard pile replenishes draw pile").uncheck();
-    }
     await page.getByRole("button", { name: "Start a new game" }).tap();
     await expect(page.getByRole("heading", { name: "Your game" })).toBeVisible();
+    if (options.classic === true) {
+        // The boxes show the server's options, so each flips when the next
+        // screen arrives: tap, then wait, and never check() or uncheck().
+        // Drawing from the discard pile first: while it is on, the other is
+        // checked and disabled.
+        const fromDiscard = page.getByLabel("Allow draw from discard pile");
+        const replenish = page.getByLabel("Discard pile replenishes draw pile");
+        await fromDiscard.tap();
+        await expect(fromDiscard).not.toBeChecked();
+        await expect(replenish).toBeEnabled();
+        await replenish.tap();
+        await expect(replenish).not.toBeChecked();
+    }
 }
 
 

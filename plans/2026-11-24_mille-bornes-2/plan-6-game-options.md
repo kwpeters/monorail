@@ -425,7 +425,7 @@ and every other spec calls `createGame(page)`; none needs a change.
   and these boxes flip only when the server's next screen arrives.
   The JSDoc says that the options are set in the waiting room.
 
-- [ ] **Step 1: Write the failing spec** `gameOptions.spec.ts`, `test.describe("game options")`:
+- [x] **Step 1: Write the failing spec** `gameOptions.spec.ts`, `test.describe("game options")`:
   - `"sets the options in the waiting room and shows them to a joiner"`:
     Ann on a `smallPhone`, Bob on a `phone`;
     Ann's lobby has no checkbox;
@@ -434,11 +434,11 @@ and every other spec calls `createGame(page)`; none needs a change.
     Bob's waiting room shows "The discards refill the draw pile." and has no checkbox;
     Ann taps Short and Bob's room shows the Short line;
     Ann's page has no horizontal overflow (`scrollWidth <= clientWidth`).
-- [ ] **Step 2: Run `npm run e2e -w @repo/mille-bornes-web -- gameOptions.spec.ts reconnect.spec.ts`;
+- [x] **Step 2: Run `npm run e2e -w @repo/mille-bornes-web -- gameOptions.spec.ts reconnect.spec.ts`;
   expect FAIL** (the helper still looks for the boxes in the lobby).
-- [ ] **Step 3: Implement the helper.**
-- [ ] **Step 4: Run `npm run e2e -w @repo/mille-bornes-web`; expect every spec to PASS.**
-- [ ] **Step 5: Commit** `test(web): end-to-end game options in the waiting room`.
+- [x] **Step 3: Implement the helper.**
+- [x] **Step 4: Run `npm run e2e -w @repo/mille-bornes-web`; expect every spec to PASS.**
+- [x] **Step 5: Commit** `test(web): end-to-end game options in the waiting room`.
 
 **Done when:** every e2e spec passes, the classic runs included.
 
