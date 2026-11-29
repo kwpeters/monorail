@@ -57,6 +57,10 @@
             "types": "./src/game.mts",
             "default": "./dist/game.mjs"
         },
+        "./gameOptions": {
+            "types": "./src/gameOptions.mts",
+            "default": "./dist/gameOptions.mjs"
+        },
         "./ids": {
             "types": "./src/ids.mts",
             "default": "./dist/ids.mjs"

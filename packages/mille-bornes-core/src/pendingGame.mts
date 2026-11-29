@@ -2,13 +2,12 @@ import { Option } from "@repo/depot/option";
 import { FailedResult, SucceededResult, type Result } from "@repo/depot/result";
 import { type Applied } from "./commands.mjs";
 import { ShuffledDeck } from "./deck.mjs";
-import { type DrawOptions } from "./drawOptions.mjs";
 import { createGame } from "./engine.mjs";
-import { gameLengthSchema, seatSchema, validateGameConfig, type GameConfig, type Seat } from "./game.mjs";
+import { seatSchema, validateGameConfig, type GameConfig, type Seat } from "./game.mjs";
+import { gameOptionsSchema, validateGameOptions, type GameOptions } from "./gameOptions.mjs";
 import { type GameId, type PlayerId } from "./ids.mjs";
 import { PlayerName } from "./playerName.mjs";
 import { type Rejection } from "./rejection.mjs";
-import { type GameLength } from "./scoring.mjs";
 import { variantForSeatCount } from "./variant.mjs";
 
 
@@ -21,40 +20,37 @@ const maxSeats = 6;
  * `teamLayout()`).
  */
 export interface PendingGame {
-    readonly id:          GameId;
-    readonly organizer:   PlayerId;
-    readonly length:      GameLength;
-    readonly drawOptions: DrawOptions;
-    readonly seats:       ReadonlyArray<Seat>;
+    readonly id:        GameId;
+    readonly organizer: PlayerId;
+    readonly options:   GameOptions;
+    readonly seats:     ReadonlyArray<Seat>;
 }
 
 
 /**
  * A change to a pending game.  `AddHuman` is for oneself only; the organizer
- * alone may add robots, swap seats, set the length and remove others.
+ * alone may add robots, swap seats, set the options and remove others.
  */
 export type PendingCommand =
     | { type: "AddHuman"; seat: Seat }
     | { type: "AddRobot"; seat: Seat }
     | { type: "RemoveSeat"; id: PlayerId }
     | { type: "SwapSeats"; a: PlayerId; b: PlayerId }
-    | { type: "SetLength"; length: GameLength };
+    | { type: "SetOptions"; options: GameOptions };
 
 
 /**
- * Creates a pending game with its organizer in the first seat and the Quick
- * length.
+ * Creates a pending game with its organizer in the first seat.
  * @param id - The game's id
  * @param organizer - The organizer's seat; always seated as a human
- * @param drawOptions - The draw options to start with
+ * @param options - The game options to start with
  * @returns The pending game
  */
-export function createPending(id: GameId, organizer: Seat, drawOptions: DrawOptions): PendingGame {
+export function createPending(id: GameId, organizer: Seat, options: GameOptions): PendingGame {
     return {
         id,
         organizer: organizer.id,
-        length:    "Quick",
-        drawOptions,
+        options:   copyOptions(options),
         seats:     [copySeat(organizer, "Human")]
     };
 }
@@ -64,6 +60,13 @@ export function createPending(id: GameId, organizer: Seat, drawOptions: DrawOpti
 // never reach the lobby state.
 function copySeat(seat: Seat, kind: Seat["kind"] = seat.kind): Seat {
     return { id: seat.id, name: seat.name, kind };
+}
+
+
+// A fresh copy, so later mutation of the caller's object never reaches the
+// lobby state.
+function copyOptions(o: GameOptions): GameOptions {
+    return { length: o.length, drawOptions: { ...o.drawOptions } };
 }
 
 
@@ -131,8 +134,8 @@ function isWellFormed(c: PendingCommand): boolean {
             return isString(c.id);
         case "SwapSeats":
             return isString(c.a) && isString(c.b);
-        case "SetLength":
-            return gameLengthSchema.safeParse(c.length).success;
+        case "SetOptions":
+            return gameOptionsSchema.safeParse(c.options).success;
         default:
             return false;
     }
@@ -167,11 +170,11 @@ export function applyPendingCommand(
             return removeSeat(p, by, c.id);
         case "SwapSeats":
             return by === p.organizer ? swapSeats(p, c.a, c.b) : reject({ reason: "NotOrganizer" });
-        case "SetLength":
+        case "SetOptions":
             if (by !== p.organizer) {
                 return reject({ reason: "NotOrganizer" });
             }
-            return new SucceededResult({ ...p, length: c.length });
+            return validateGameOptions(c.options).mapSuccess((o) => ({ ...p, options: copyOptions(o) }));
         default:
             return reject({ reason: "MalformedCommand" });
     }
@@ -199,7 +202,12 @@ export function teamLayout(p: PendingGame): Result<ReadonlyArray<ReadonlyArray<S
  */
 export function readiness(p: PendingGame): Result<GameConfig, Rejection> {
     return teamLayout(p)
-    .mapSuccess((teams): GameConfig => ({ id: p.id, length: p.length, teams, drawOptions: p.drawOptions }))
+    .mapSuccess((teams): GameConfig => ({
+        id:          p.id,
+        length:      p.options.length,
+        teams,
+        drawOptions: p.options.drawOptions
+    }))
     .bind((config) => {
         // A pending game decoded from storage may not be one `applyPendingCommand`
         // could have built.

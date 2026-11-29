@@ -1,11 +1,10 @@
 import { Option } from "@repo/depot/option";
-import { type DrawOptions } from "./drawOptions.mjs";
 import { type SeatKind } from "./game.mjs";
+import { type GameOptions } from "./gameOptions.mjs";
 import { type GameId, type PlayerId, type TeamIndex } from "./ids.mjs";
 import { readiness, teamLayout, type PendingGame } from "./pendingGame.mjs";
 import { type PlayerName } from "./playerName.mjs";
 import { describeRejection } from "./rejection.mjs";
-import { type GameLength } from "./scoring.mjs";
 
 
 const maxSeats = 6;
@@ -27,8 +26,7 @@ export interface PendingSeatView {
 /** A pending game as one viewer may see it.  Plain JSON; safe to send. */
 export interface PendingView {
     readonly id:          GameId;
-    readonly length:      GameLength;
-    readonly drawOptions: DrawOptions;
+    readonly options:     GameOptions;
     readonly isOrganizer: boolean;
     readonly seats:       ReadonlyArray<PendingSeatView>;
     /** Whether the game can start, and if not, why in plain English. */
@@ -39,8 +37,7 @@ export interface PendingView {
 /** What a lobby list shows of a pending game.  Never carries a seat kind. */
 export interface PendingSummary {
     readonly id:            GameId;
-    readonly length:        GameLength;
-    readonly drawOptions:   DrawOptions;
+    readonly options:       GameOptions;
     readonly organizerName: PlayerName;
     readonly seatNames:     ReadonlyArray<PlayerName>;
     readonly isFull:        boolean;
@@ -59,11 +56,10 @@ export function pendingViewFor(p: PendingGame, viewer: PlayerId): PendingView {
     const teams = teamLayout(p);
     const ready = readiness(p);
     return {
-        id:          p.id,
-        length:      p.length,
-        drawOptions: p.drawOptions,
+        id:      p.id,
+        options: p.options,
         isOrganizer,
-        seats:       p.seats.map((seat) => ({
+        seats:   p.seats.map((seat) => ({
             id:          seat.id,
             name:        seat.name,
             team:        teams.succeeded ? teamIndexOf(teams.value, seat.id).toNullable(null) : null,
@@ -96,8 +92,7 @@ export function pendingSummary(p: PendingGame): PendingSummary {
     .defaultValue("" as PlayerName);
     return {
         id:            p.id,
-        length:        p.length,
-        drawOptions:   p.drawOptions,
+        options:       p.options,
         organizerName: organizer,
         seatNames:     p.seats.map((s) => s.name),
         isFull:        p.seats.length >= maxSeats

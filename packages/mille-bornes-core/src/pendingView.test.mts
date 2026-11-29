@@ -1,5 +1,5 @@
-import { classicDrawOptions, defaultDrawOptions } from "./drawOptions.mjs";
 import { type Seat } from "./game.mjs";
+import { classicGameOptions, defaultGameOptions } from "./gameOptions.mjs";
 import { GameId, PlayerId, type TeamIndex } from "./ids.mjs";
 import { applyPendingCommand, createPending, type PendingGame } from "./pendingGame.mjs";
 import { pendingSummary, pendingViewFor } from "./pendingView.mjs";
@@ -19,7 +19,7 @@ function build(...others: ReadonlyArray<Seat>): PendingGame {
         const by = seat.kind === "Robot" ? p.organizer : seat.id;
         return applyPendingCommand(p, by, { type: seat.kind === "Robot" ? "AddRobot" : "AddHuman", seat })
         .throwIfFailed();
-    }, createPending(gameId, a, classicDrawOptions));
+    }, createPending(gameId, a, classicGameOptions));
 }
 
 
@@ -50,20 +50,25 @@ describe("pendingView", () => {
         });
 
 
-        it("carries the game id, the length and the seats in order", () => {
+        it("carries the game id, the options and the seats in order", () => {
             const view = pendingViewFor(build(b), a.id);
             expect(view.id).toBe(gameId);
-            expect(view.length).toBe("Quick");
+            expect(view.options).toEqual(classicGameOptions);
             expect(view.seats.map((s) => [s.id, s.name])).toEqual([[a.id, a.name], [b.id, b.name]]);
         });
 
 
-        it("shows the draw options to every viewer", () => {
-            const p: PendingGame = { ...build(b), drawOptions: defaultDrawOptions };
+        it("shows the same options to the organizer, a joiner and a stranger", () => {
+            const p: PendingGame = {
+                ...build(b),
+                options: { length: "Full", drawOptions: { replenish: true, drawFromDiscard: false } }
+            };
             for (const viewer of [a.id, b.id, outsider]) {
-                expect(pendingViewFor(p, viewer).drawOptions).toEqual(defaultDrawOptions);
+                const view = pendingViewFor(p, viewer);
+                expect(view.options).toEqual(p.options);
+                expect("length" in view).toBeFalse();
+                expect("drawOptions" in view).toBeFalse();
             }
-            expect(pendingViewFor(build(b), outsider).drawOptions).toEqual(classicDrawOptions);
         });
 
 
@@ -112,16 +117,18 @@ describe("pendingView", () => {
 
     describe("pendingSummary()", () => {
 
-        it("shows the draw options", () => {
-            const p: PendingGame = { ...build(b), drawOptions: defaultDrawOptions };
-            expect(pendingSummary(p).drawOptions).toEqual(defaultDrawOptions);
+        it("summarizes the options for the lobby list", () => {
+            const p: PendingGame = { ...build(b), options: defaultGameOptions };
+            const summary = pendingSummary(p);
+            expect(summary.options).toEqual(defaultGameOptions);
+            expect("length" in summary).toBeFalse();
+            expect("drawOptions" in summary).toBeFalse();
         });
 
 
         it("lists names in seat order, robots included, and names the organizer", () => {
             const summary = pendingSummary(build(robo, b));
             expect(summary.id).toBe(gameId);
-            expect(summary.length).toBe("Quick");
             expect(summary.organizerName).toBe(a.name);
             expect(summary.seatNames).toEqual([a.name, robo.name, b.name]);
         });

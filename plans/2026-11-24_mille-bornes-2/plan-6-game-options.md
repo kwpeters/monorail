@@ -218,7 +218,7 @@ and the lobby's "Classic" chip reads `options.drawOptions` (Tasks 1 and 3).
     (One strict schema, not a union, so field-level error messages and the cheap size checks stay as they are.)
   - `checkSeats()` validates with `validateGameOptions(p.options)`.
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
   - `gameOptions.test.mts`:
     `"accepts every length with each of the three valid draw option pairs"`;
     `"refuses drawing from the discard pile without replenishing"` (error `{ reason: "DrawFromDiscardNeedsReplenish" }`);
@@ -249,14 +249,14 @@ and the lobby's "Classic" chip reads `options.drawOptions` (Tasks 1 and 3).
     `"refuses the invalid link in the old and the new shape"` (message contains `"needs the discard pile to replenish"`);
     `"refuses a pending game with both options and length"`;
     `"does not change the JSON it decodes"` (a deep copy taken before equals the input after).
-- [ ] **Step 2: Run `npm test -w @repo/mille-bornes-core`; expect the new tests to FAIL** (missing module and fields).
-- [ ] **Step 3: Implement** as in the Interfaces block, and update the JSDoc of `createPending` and `PendingCommand` (no more "the Quick length", "set the length").
-- [ ] **Step 4: Verify.**
+- [x] **Step 2: Run `npm test -w @repo/mille-bornes-core`; expect the new tests to FAIL** (missing module and fields).
+- [x] **Step 3: Implement** as in the Interfaces block, and update the JSDoc of `createPending` and `PendingCommand` (no more "the Quick length", "set the length").
+- [x] **Step 4: Verify.**
   `npm test -w @repo/mille-bornes-core` passes, `classicReplay.test.mts` included;
   `npm run lint -w @repo/mille-bornes-core` and `npm run type-check -w @repo/mille-bornes-core` are clean;
   `npm run build -w @repo/mille-bornes-core` succeeds.
   The server and the web may fail type-check until Tasks 2 and 3.
-- [ ] **Step 5: Commit** `feat(core): game options in one object, set by one pending command`.
+- [x] **Step 5: Commit** `feat(core): game options in one object, set by one pending command`.
 
 **Done when:** the core suite passes with the tests above;
 no core source mentions `SetLength`;

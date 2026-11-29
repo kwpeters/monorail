@@ -7,10 +7,11 @@ import {
     safetyCardSchema
 } from "./card.mjs";
 import { type PlayerCommand } from "./commands.mjs";
-import { classicDrawOptions, drawOptionsSchema, validateDrawOptions } from "./drawOptions.mjs";
+import { classicDrawOptions, drawOptionsSchema } from "./drawOptions.mjs";
 import {
     exhaustedCauseSchema, gameLengthSchema, seatSchema, validateGameConfig, type Game
 } from "./game.mjs";
+import { gameOptionsSchema, validateGameOptions } from "./gameOptions.mjs";
 import { GameId, TeamIndex } from "./ids.mjs";
 import { checkInvariants } from "./invariants.mjs";
 import { Miles } from "./miles.mjs";
@@ -88,7 +89,7 @@ export const pendingCommandSchema: z.ZodType<PendingCommand> = z.discriminatedUn
     z.strictObject({ type: z.literal("AddRobot"), seat: strictSeatSchema }),
     z.strictObject({ type: z.literal("RemoveSeat"), id: playerIdSchema }),
     z.strictObject({ type: z.literal("SwapSeats"), a: playerIdSchema, b: playerIdSchema }),
-    z.strictObject({ type: z.literal("SetLength"), length: gameLengthSchema }),
+    z.strictObject({ type: z.literal("SetOptions"), options: gameOptionsSchema }),
 ]);
 
 
@@ -198,13 +199,27 @@ const gameSchema: z.ZodType<Game> = z.strictObject({
 });
 
 
-const pendingGameSchema: z.ZodType<PendingGame> = z.strictObject({
-    id:          gameIdSchema,
-    organizer:   playerIdSchema,
-    length:      gameLengthSchema,
-    drawOptions: drawOptionsSchema.default(classicDrawOptions),
-    seats:       capped(strictSeatSchema, maxSeats),
-});
+// Pending games saved before the options were one object have `length` (and
+// maybe `drawOptions`) instead of `options`.  Never mutates the input.
+function upgradeOldPending(json: unknown): unknown {
+    if (typeof json !== "object" || json === null || Array.isArray(json) ||
+        !("length" in json) || "options" in json) {
+        return json;
+    }
+    const { length, drawOptions, ...rest } = json as Record<string, unknown>;
+    return {
+        ...rest,
+        options: { length, drawOptions: "drawOptions" in json ? drawOptions : classicDrawOptions }
+    };
+}
+
+
+const pendingGameSchema: z.ZodType<PendingGame> = z.preprocess(upgradeOldPending, z.strictObject({
+    id:        gameIdSchema,
+    organizer: playerIdSchema,
+    options:   gameOptionsSchema,
+    seats:     capped(strictSeatSchema, maxSeats),
+}));
 
 
 // Hostile input can make messages huge (e.g. thousands of unknown keys), so
@@ -286,7 +301,7 @@ export function encodePendingGame(p: PendingGame): unknown {
 
 // What `applyPendingCommand()` guarantees about the seats and the options.
 function checkSeats(p: PendingGame): Result<PendingGame, string> {
-    const options = validateDrawOptions(p.drawOptions);
+    const options = validateGameOptions(p.options);
     if (options.failed) {
         return new FailedResult(describeRejection(options.error));
     }

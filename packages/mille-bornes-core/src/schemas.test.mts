@@ -5,6 +5,7 @@ import { classicDrawOptions, defaultDrawOptions } from "./drawOptions.mjs";
 import { newZone, type DrivingZone } from "./drivingZone.mjs";
 import { applyPlayerCommand, createGame } from "./engine.mjs";
 import { type Game, type GameConfig } from "./game.mjs";
+import { classicGameOptions } from "./gameOptions.mjs";
 import { GameId, type PlayerId, type TeamIndex } from "./ids.mjs";
 import { createPending, type PendingCommand, type PendingGame } from "./pendingGame.mjs";
 import { contextFromGame, isWellFormed } from "./rules.mjs";
@@ -125,7 +126,7 @@ const validPendingCommands: ReadonlyArray<PendingCommand> = [
     { type: "AddRobot", seat: seatFor("Robo", "Robot") },
     { type: "RemoveSeat", id: bob.id },
     { type: "SwapSeats", a: ann.id, b: bob.id },
-    { type: "SetLength", length: "Full" },
+    { type: "SetOptions", options: classicGameOptions },
 ];
 
 
@@ -245,11 +246,20 @@ describe("schemas", () => {
         });
 
 
+        it("accepts SetOptions and refuses SetLength", () => {
+            const options = { length: "Short", drawOptions: { replenish: true, drawFromDiscard: false } };
+            expect(pendingCommandSchema.safeParse({ type: "SetOptions", options }).success).toBeTrue();
+            expect(pendingCommandSchema.safeParse({ type: "SetLength", length: "Full" }).success).toBeFalse();
+        });
+
+
         it("rejects malformed commands", () => {
             const hostile: ReadonlyArray<unknown> = [
                 { type: "Kick" },
-                { type: "SetLength", length: "Full", extra: 1 },
-                { type: "SetLength", length: "Endless" },
+                { type: "SetOptions", options: { ...classicGameOptions, extra: 1 } },
+                { type: "SetOptions", options: { ...classicGameOptions, length: "Endless" } },
+                { type: "SetOptions", options: { length: "Full" } },
+                { type: "SetOptions", options: classicGameOptions, extra: 1 },
                 { type: "RemoveSeat", id: "bob" },
                 { type: "SwapSeats", a: ann.id },
                 null,
@@ -542,7 +552,7 @@ describe("schemas", () => {
                 [
                     "a 10 MB pending organizer",
                     () => decodePendingGame({
-                        ...(encodePendingGame(createPending(GameId.create(), ann, classicDrawOptions)) as Json),
+                        ...(encodePendingGame(createPending(GameId.create(), ann, classicGameOptions)) as Json),
                         organizer: "y".repeat(tenMegabytes),
                     }),
                 ],
@@ -635,37 +645,70 @@ describe("schemas", () => {
 
 
         function pendingWith(...others: ReadonlyArray<unknown>): Json {
-            const p = createPending(gameId, ann, classicDrawOptions);
+            const p = createPending(gameId, ann, classicGameOptions);
             return { ...(encodePendingGame(p) as Json), seats: [ann, ...others] };
         }
 
 
-        it("round-trips a pending game", () => {
+        // A pending game as it was saved before the options were one object.
+        function oldPendingWith(length: string, drawOptions?: unknown): Json {
+            const { options: _dropped, ...rest } = pendingWith(bob);
+            return drawOptions === undefined ? { ...rest, length } : { ...rest, length, drawOptions };
+        }
+
+
+        it("round-trips a pending game and writes options, not length", () => {
             const p: PendingGame = {
-                ...createPending(gameId, ann, classicDrawOptions),
-                length: "Short",
-                seats:  [ann, bob, seatFor("Robo", "Robot")],
+                ...createPending(gameId, ann, { length: "Short", drawOptions: defaultDrawOptions }),
+                seats: [ann, bob, seatFor("Robo", "Robot")],
             };
             const json: unknown = JSON.parse(JSON.stringify(encodePendingGame(p)));
             expect(decodePendingGame(json).throwIfFailed()).toEqual(p);
+            expect(Object.keys(json as Json).sort()).toEqual(["id", "options", "organizer", "seats"]);
         });
 
 
-        it("decodes JSON without drawOptions in classic mode", () => {
-            const { drawOptions: _dropped, ...old } = pendingWith(bob) as Json & { drawOptions: unknown };
-            expect(decodePendingGame(old).throwIfFailed().drawOptions).toEqual(classicDrawOptions);
+        it("decodes a pending game saved with length and drawOptions into options", () => {
+            const drawOptions = { replenish: true, drawFromDiscard: false };
+            const p = decodePendingGame(oldPendingWith("Short", drawOptions)).throwIfFailed();
+            expect(p.options).toEqual({ length: "Short", drawOptions });
+            expect("length" in p).toBeFalse();
+            expect("drawOptions" in p).toBeFalse();
         });
 
 
-        it("round-trips draw options that are on", () => {
-            const p = createPending(gameId, ann, defaultDrawOptions);
-            expect(decodePendingGame(encodePendingGame(p)).throwIfFailed()).toEqual(p);
+        it("decodes a pending game saved with length and no drawOptions with the classic draw options", () => {
+            const p = decodePendingGame(oldPendingWith("Full")).throwIfFailed();
+            expect(p.options).toEqual({ length: "Full", drawOptions: classicDrawOptions });
         });
 
 
-        it("refuses drawing from the discard pile without replenishing", () => {
-            const bad = { ...pendingWith(), drawOptions: { replenish: false, drawFromDiscard: true } };
-            expect(decodePendingGame(bad).throwIfSucceeded()).toContain("needs the discard pile to replenish");
+        it("refuses the invalid link in the old and the new shape", () => {
+            const linkBroken = { replenish: false, drawFromDiscard: true };
+            const bad = [
+                { ...pendingWith(), options: { length: "Short", drawOptions: linkBroken } },
+                oldPendingWith("Short", linkBroken),
+            ];
+            for (const json of bad) {
+                expect(decodePendingGame(json).throwIfSucceeded()).toContain("needs the discard pile to replenish");
+            }
+        });
+
+
+        it("refuses a pending game with both options and length", () => {
+            expect(decodePendingGame({ ...pendingWith(), length: "Short" }).succeeded).toBeFalse();
+            expect(decodePendingGame({ ...pendingWith(), length: "Short", drawOptions: classicDrawOptions }).succeeded)
+            .toBeFalse();
+        });
+
+
+        it("does not change the JSON it decodes", () => {
+            const inputs = [oldPendingWith("Short", classicDrawOptions), oldPendingWith("Full"), pendingWith(bob)];
+            for (const input of inputs) {
+                const before: unknown = JSON.parse(JSON.stringify(input));
+                decodePendingGame(input);
+                expect(input).toEqual(before as Json);
+            }
         });
 
 
