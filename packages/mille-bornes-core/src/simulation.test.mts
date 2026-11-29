@@ -417,12 +417,12 @@ const drawBatchSeeds = Array.from({ length: 40 }, (_, i) => i + 1);
 
 // Under replenish a race seldom ends NoPlays, since the reshuffle cap usually
 // ends it first: the batch above has none.  These robot games, found by
-// scanning seeds 1 to 200 of every layout, end some races NoPlays.
+// scanning seeds 1 to 200 of every layout, end some races NoPlays.  Two use
+// the default options (both on), two only replenish.  A test below requires
+// every one to still end a race NoPlays, so drift names the run.
 const noPlaysRuns: ReadonlyArray<Run> = ([
-    [193, "Short", defaultDrawOptions],
-    [26, "Full", defaultDrawOptions],
-    [29, "Full", defaultDrawOptions],
-    [173, "Full", defaultDrawOptions],
+    [56, "Full", defaultDrawOptions],
+    [134, "Full", defaultDrawOptions],
     [21, "Short", replenishOnly],
     [137, "Full", replenishOnly],
 ] as const).map(([seed, length, drawOptions]) => {
@@ -764,6 +764,16 @@ describe("simulation", () => {
                 expect(labels.length)
                 .withContext(`no game reached ${kind}; seeds 1 to 40 of every layout, both ` +
                     `policies, and ${noPlaysRuns.map(label).join("; ")}`)
+                .toBeGreaterThan(0);
+            }
+        });
+
+
+        it("ends at least one race NoPlays in every pinned game", () => {
+            const { noPlays } = drawBatch();
+            for (const run of noPlaysRuns) {
+                expect(noPlays.filter((e) => e.run === run).length)
+                .withContext(`${label(run)} no longer ends a race NoPlays`)
                 .toBeGreaterThan(0);
             }
         });
