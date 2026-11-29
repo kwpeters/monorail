@@ -7,7 +7,8 @@ import { flushSync } from "react-dom";
 import type { EventBatch } from "../state/screenStore.mjs";
 import { createAnimator, type Animator, type AnimatorDeps } from "./animator.mjs";
 import {
-    arrive, land, revealStart, revealStep, shownTable, snapAll, startBatch, stillDrawing, type ShownTable
+    arrive, land, revealStart, revealStep, shownTable, snapAll, startBatch, stillDrawing,
+    type ShownTable
 } from "./shownTable.mjs";
 
 

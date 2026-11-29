@@ -52,7 +52,8 @@ export function topBarMessage(
                 { text: `Waiting for ${nameOf(view, phase.player)} to play`, tone: "Waiting" };
         case "Drawing":
             if (phase.player !== view.me.id) {
-                return { text: `Waiting for ${nameOf(view, phase.player)} to draw`, tone: "Waiting" };
+                const text = `Waiting for ${nameOf(view, phase.player)} to draw`;
+                return { text, tone: "Waiting" };
             }
             return {
                 text: phase.replacement ?

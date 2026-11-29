@@ -188,7 +188,10 @@ export class Hub {
      * @param drawOptions - The draw rules the game starts with
      * @returns Success, or a plain-English reason
      */
-    public async createGame(player: PlayerId, drawOptions: DrawOptions): Promise<Result<void, string>> {
+    public async createGame(
+        player:      PlayerId,
+        drawOptions: DrawOptions
+    ): Promise<Result<void, string>> {
         const seated = this.seatFor(player);
         if (seated.failed) {
             return seated;
