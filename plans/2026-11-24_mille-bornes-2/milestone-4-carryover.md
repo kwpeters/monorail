@@ -51,3 +51,66 @@ Everything below is for the rehearsal with real phones and for later polish.
   a status chip wrapping in a lane still shifts the table by about 21 px;
   a drawn card can flicker back into hiding if a hazard window ends before its flight lands;
   the first batch of a game or a race is shown live.
+
+## Draw options (plan 5): rehearsal
+
+The draw options (reshuffling the discard pile, and drawing the top discard) have run only in desktop Chromium and in simulation.
+Before the party:
+
+- Play one game in each mode on real phones:
+  classic, replenish only, and replenish with draw from the discard pile.
+- Check that the two pile buttons of the draw step are easy to hit at 320 px.
+- Listen for whether a robot's two delays feel slow
+  (it draws after half the usual delay, then plays after the usual one).
+- Check that a reshuffle is noticeable
+  (the cards fly from the discard pile to the draw pile).
+
+Measured in the final gate:
+
+- `npm run soak -w @repo/mille-bornes-core -- 2000` and `... -- 2000 draw-options`:
+  0 failed games in both.
+- The dead check under draw options, over 1,690,677 states:
+  mean 5.4 µs, max 7767.8 µs (the target mean is under 100 µs, the expected max under 1 ms).
+  A second run of 300 games gave mean 5.3 µs and max 6187.4 µs.
+  The max is a rare outlier of a few milliseconds that has not been traced
+  (a first-call or garbage-collection pause is the likely cause);
+  the mean is far under the target.
+
+## Draw options: known gaps and decisions for the owner
+
+- **Hazard spec flake and coverage:**
+  the stability spec for the hazard window fails about 3% of the time (1 in 32 runs):
+  it needs a robot to hit Ann's team, and some games never do.
+  Its failure message now says how many games and banners it saw.
+  The spec plays classic games;
+  no spec covers a hazard window with draw options on
+  (the banner scroll to the top after the player's own play,
+  the scroll of the draw step,
+  or the replacement draw step after a Coup Fourre).
+  Games with a draw step take 35 to 60 s, which is why.
+- **Banner overflow at 320 px (older than draw options):**
+  a long transient refusal message can overflow the hazard banner at 320 px.
+  Proposal: clamp `.hazard-alert` to 4 lines with an ellipsis.
+- **Reshuffle count blip:**
+  for under a second after a reshuffle,
+  the draw pile count is off:
+  the draw flight leaves the pile about 135 ms before the reshuffled cards land,
+  so the pile never shows the new count while a card is in the air.
+  Left as it is (ledger M13-2).
+- **The reshuffle cap (`maxReshuffles`):**
+  it is 2, so the deck runs out for the third time and the race ends with the team farthest ahead winning.
+  In simulated races of robots, cap 2 ends a race this way rarely:
+  0 to 3% of races with 2 to 4 seats, 10 to 15% with 6 seats.
+  The owner can change it in `packages/mille-bornes-core/src/drawOptions.mts`.
+  The web text says "third time" (`describeRaceResult()` in `src/text/describeEvent.mts`),
+  and a unit test pins `maxReshuffles` to 2 so a change shows up there.
+- **Snapshot store on Windows:**
+  `snapshotStore.mts` retries a locked rename after 10 ms and 30 ms (`renameRetryDelaysMs`),
+  and its tests flaked on Windows with an `EPERM`.
+  Recommendation: `[10, 30, 100, 300]`.
+- **Robot discard exposure:**
+  with draw from the discard pile on,
+  a robot does not discard a card the next opposing player could use at once.
+  An exposed card ranks 4150 (constant `exposedRank` in `bot.mts`):
+  after every unexposed card up to a 100, before a 200 or a safety.
+  Owner judgment: whether a 100 should be kept rather than discarded when it is not exposed.

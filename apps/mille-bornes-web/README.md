@@ -24,11 +24,30 @@ open `http://localhost:3000/host`:
 it shows each address with a QR code for the players to scan,
 and every game with an End game button.
 
+Whoever creates a game chooses its **Draw rules** on the create form
+(both are on by default, and the options are fixed once the game is created):
+
+- **Discard pile replenishes draw pile:**
+  when the draw pile runs out,
+  the discards (all but the top one) are shuffled into a new draw pile,
+  at most twice a race.
+  After the second reshuffle,
+  the race ends at the next draw point once the draw pile is empty,
+  and the team farthest ahead wins it.
+- **Allow draw from discard pile:**
+  a turn may start with the top discard instead of the draw pile.
+  It needs the replenishing, so it is on only with it.
+- With both off the game is classic: no reshuffle, and a turn starts with a draw.
+  The lobby marks such a game **Classic**.
+
 At the table a player taps a card, then where it goes.
-When a game has the draw options on,
-the turn starts with a tap on a pile:
+When a game allows drawing from the discard pile,
+the turn starts with a tap on a pile
+(the draw step):
 the draw pile, or the discard pile to take its top card
 (an empty discard pile is dimmed).
+A robot takes the top discard only when its team can use it at once,
+and does not discard what the next player's team could use.
 The table has no header:
 the **Menu** button at the right of the message box on top
 opens Mute sounds
