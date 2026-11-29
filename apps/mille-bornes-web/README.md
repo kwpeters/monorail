@@ -24,8 +24,9 @@ open `http://localhost:3000/host`:
 it shows each address with a QR code for the players to scan,
 and every game with an End game button.
 
-Whoever creates a game chooses its **Draw rules** on the create form
-(both are on by default, and the options are fixed once the game is created):
+The organizer chooses the game's length and its **Draw rules** in the waiting room,
+until the game starts
+(both draw rules are on for a new game):
 
 - **Discard pile replenishes draw pile:**
   when the draw pile runs out,

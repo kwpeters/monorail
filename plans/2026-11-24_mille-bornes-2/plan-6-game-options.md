@@ -31,8 +31,8 @@ Status is `not started`, `in progress`, or `done (<short commit hashes>)`.
 | 1. Core: `GameOptions` and `SetOptions`           | done (480964e) |
 | 2. Server: hub, router, scripted client, README   | done (c63ba7d) |
 | 3. Web: lobby form and the organizer's options    | done (68c134f) |
-| 4. Web end-to-end: the helper and an options spec | not started    |
-| 5. Docs and the full gate                         | not started    |
+| 4. Web end-to-end: the helper and an options spec | done (dc26937) |
+| 5. Docs and the full gate                         | in progress    |
 
 **Resuming.**
 Read the Progress table,
@@ -450,13 +450,13 @@ and every other spec calls `createGame(page)`; none needs a change.
 
 `design.md` and `rules.md` were updated with this plan; check that they still match what was built.
 
-- [ ] **Step 1: README.**
+- [x] **Step 1: README.**
   The organizer chooses the **Draw rules** (and the length) in the waiting room until the game starts;
   both draw options are on for a new game; drop "fixed once the game is created".
-- [ ] **Step 2: Gate.** `npm run all && npm run type-check` exits 0 with only the 2 known `mille-bornes-shared` lint warnings.
-- [ ] **Step 3: End-to-end.** `npm run e2e -w @repo/mille-bornes-web` passes.
-- [ ] **Step 4: Search.** `git grep -n "SetLength\|setLength\|fixed at creation\|create form"` over `apps/mille-bornes-game-server`, `apps/mille-bornes-web` and `packages/mille-bornes-core` finds nothing stale.
-- [ ] **Step 5: Commit** `docs: game options in the waiting room in the web README`.
+- [x] **Step 2: Gate.** `npm run all && npm run type-check` exits 0 with only the 2 known `mille-bornes-shared` lint warnings.
+- [x] **Step 3: End-to-end.** `npm run e2e -w @repo/mille-bornes-web` passes.
+- [x] **Step 4: Search.** `git grep -n "SetLength\|setLength\|fixed at creation\|create form"` over `apps/mille-bornes-game-server`, `apps/mille-bornes-web` and `packages/mille-bornes-core` finds nothing stale.
+- [x] **Step 5: Commit** `docs: game options in the waiting room in the web README`.
 
 **Done when:** the gate and the e2e run pass, and the Progress table shows every task done.
 

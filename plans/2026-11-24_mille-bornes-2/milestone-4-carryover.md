@@ -79,6 +79,24 @@ Measured in the final gate:
   so it is a garbage-collection or scheduler pause;
   the mean is far under the target.
 
+## Game options in the waiting room (plan 6): rehearsal and follow-ups
+
+The organizer sets the length and the draw rules in the waiting room.
+Things to check on a phone, and small follow-ups:
+
+- **Length button wraps at 320 px:**
+  the organizer's selected "✓ Quick" length button wraps onto two lines at 320 px.
+  The CSS is older than plan 6 (`.length-picker .button` in `apps/mille-bornes-web/src/styles.css`);
+  `white-space: nowrap` would fix it.
+- **Focus drops while a change is in flight:**
+  the controls are disabled while a change is sent,
+  so the focused control loses keyboard focus to the page.
+  The length buttons already did this, and the new checkboxes do too.
+  A follow-up could use `aria-disabled` instead of `disabled`, or restore the focus.
+- **A cue for a changed option (very low priority):**
+  the owner's idea of a highlight that fades away when an option changes.
+  Joiners' screens update silently, as the length always did.
+
 ## Draw options: known gaps and decisions for the owner
 
 - **Hazard spec flake and coverage:**

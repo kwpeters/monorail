@@ -431,8 +431,12 @@ This reverses the owner's earlier answer 5 in `plan-5-draw-options.md`
 - **The organizer's waiting room** gets a "Game options" section:
   the existing length buttons, then the "Draw rules" checkboxes moved from the create form, with the same texts and the same link behavior.
   The controls show the server's state, so a refused change snaps back and everyone sees the same options.
-  The prose lines (the length line and `describeDrawOptions()`) stay under the controls for the organizer
-  and are all a joiner sees.
+  The length line stays under the controls for the organizer,
+  but the draw rules are not repeated as text (the owner's answer):
+  the checkboxes and their hints say it.
+  A joiner sees the length line and the `describeDrawOptions()` line, read-only.
+  There is no cue when the organizer changes an option;
+  a highlight that fades away is a very low priority idea for later.
 
 #### Approaches considered
 
