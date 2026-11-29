@@ -680,3 +680,5 @@ Classic and replenish-only games are unchanged.
    and plays after the usual delay.
 5. **Changing the options after creation:** not in this plan.
    The options are fixed when the game is created.
+   Reversed on 2026-11-29:
+   see `plan-6-game-options.md` and `design.md`, "Game options in the waiting room".

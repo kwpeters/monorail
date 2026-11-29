@@ -32,7 +32,8 @@ Status is `not started`, `in progress`, or `done (<short commit hashes>)`.
 | 2. Server: hub, router, scripted client, README   | done (c63ba7d) |
 | 3. Web: lobby form and the organizer's options    | done (68c134f) |
 | 4. Web end-to-end: the helper and an options spec | done (dc26937) |
-| 5. Docs and the full gate                         | in progress    |
+| 5. Docs and the full gate                         | done (7fdbc22) |
+| Final review fixes                                | done (1a09087) |
 
 **Resuming.**
 Read the Progress table,
@@ -419,8 +420,8 @@ and every other spec calls `createGame(page)`; none needs a change.
 - Produces: `createGame(page: Page, options?: { classic?: boolean }): Promise<void>` (signature unchanged).
   It taps "Start a new game" and waits for the heading "Your game".
   With `classic`, it taps "Allow draw from discard pile", waits until that box is not checked,
-  waits until "Discard pile replenishes draw pile" is enabled, taps it, waits until it is not checked,
-  and waits for the text "Classic rules: no reshuffle, and no drawing from the discard pile."
+  waits until "Discard pile replenishes draw pile" is enabled, taps it, and waits until it is not checked
+  (the organizer's room shows no draw-rule text: the owner's answer 1).
   It never calls `check()` or `uncheck()`: they throw when the box does not flip at once,
   and these boxes flip only when the server's next screen arrives.
   The JSDoc says that the options are set in the waiting room.
