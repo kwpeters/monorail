@@ -6,15 +6,17 @@ import * as path from "node:path";
 import {
     classicDrawOptions, defaultDrawOptions, type DrawOptions
 } from "@repo/mille-bornes-core/drawOptions";
+import { chooseCommand } from "@repo/mille-bornes-core/bot";
 import { type GameEvent } from "@repo/mille-bornes-core/events";
 import { GameId } from "@repo/mille-bornes-core/ids";
 import { seededRandom } from "@repo/mille-bornes-core/simulation";
+import { legalPlays } from "@repo/mille-bornes-core/view";
 import { realClock } from "./clock.mjs";
 import { type Timings } from "./config.mjs";
 import { collectingLogger } from "./logger.mjs";
 import { type Screen } from "./screens.mjs";
 import {
-    connectScriptedPlayer, createScriptedPlayer, type ScriptedPlayer
+    type Chooser, connectScriptedPlayer, createScriptedPlayer, type ScriptedPlayer
 } from "./scriptedPlayer.mjs";
 import { startServer, type RunningServer } from "./startServer.mjs";
 
@@ -179,6 +181,9 @@ function expectNoLeaks(
             if (e.type === "CardDrawn" && e.player !== p.playerId) {
                 expect(e.card).withContext(`${p.name} saw another player's draw`).toBeNull();
             }
+            if (e.type === "CardDrawn" && e.player === p.playerId) {
+                expect(e.card).withContext(`${p.name} was not shown its own draw`).not.toBeNull();
+            }
             // The card taken was face up: the top of the discard pile just before.
             if (e.type === "DiscardTaken") {
                 const was = previous.match((v) => v.view.discardTop, () => null);
@@ -188,6 +193,13 @@ function expectNoLeaks(
         previous = new SomeOption(s);
     }
 }
+
+
+/** Takes the top of the discard pile whenever the draw step allows it. */
+const takesDiscard: Chooser = (view, rand) => {
+    const take = legalPlays(view).find((c) => c.type === "DrawFromDiscard");
+    return view.discardTop !== null && take ? new SomeOption(take) : chooseCommand(view, rand);
+};
 
 
 /** @returns Every event of the given type that `p` was shown. */
@@ -308,15 +320,17 @@ describe("end to end", () => {
                 const title = `plays ${seats.toString()} seats, ${humans.toString()} human, ` +
                     `to the end with ${label}`;
                 it(title, async () => {
-                    // Seed 6 plays a game where no seat takes a discard, which the
-                    // check below requires, so 6 seats uses seed 8.
-                    const s = await serve(undefined, seats === 6 ? 8 : seats);
+                    const s = await serve(undefined, seats);
                     const names = ["Ann", "Bob", "Cat"].slice(0, humans);
                     const people = await Promise.all(names.map(async (n, i) => {
                         return signUp(s, n, i + 1);
                     }));
                     const gameId = await seat(people, robots, options);
-                    people.forEach((p) => { p.autoPlay(); });
+                    // With the draw options on, the first human takes a discard
+                    // whenever it may, so the check below does not rest on a seed.
+                    people.forEach((p, i) => {
+                        p.autoPlay(i === 0 && options === undefined ? takesDiscard : undefined);
+                    });
                     (await people[0]!.start()).throwIfFailed();
 
                     const overs = await Promise.all(people.map(async (p) => {

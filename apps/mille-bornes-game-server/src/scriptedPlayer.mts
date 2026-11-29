@@ -2,9 +2,11 @@ import { NoneOption, Option, SomeOption } from "@repo/depot/option";
 import { type Result } from "@repo/depot/result";
 import { discriminatedResultSchema } from "@repo/depot/schemaUtility";
 import { chooseCommand } from "@repo/mille-bornes-core/bot";
+import { type PlayerCommand } from "@repo/mille-bornes-core/commands";
 import { type DrawOptions } from "@repo/mille-bornes-core/drawOptions";
 import { type GameId, PlayerId } from "@repo/mille-bornes-core/ids";
 import { PlayerName } from "@repo/mille-bornes-core/playerName";
+import { type PlayerView } from "@repo/mille-bornes-core/view";
 import {
     createTRPCClient, httpBatchLink, httpSubscriptionLink, splitLink, type TRPCClient
 } from "@trpc/client";
@@ -20,6 +22,10 @@ const credentialResultSchema = discriminatedResultSchema(
     z.string()
 );
 const defaultTimeoutMs = 10_000;
+
+
+/** Picks the command a scripted player sends for a view, if any. */
+export type Chooser = (view: PlayerView, rand?: () => number) => Option<PlayerCommand>;
 
 
 /**
@@ -71,9 +77,12 @@ export interface ScriptedPlayer {
     /**
      * From now on, on every Playing screen where this player may act (its
      * turn, a Coup Fourre it holds, an Extension offer it decides), sends
-     * `chooseCommand(view)`, once per distinct view.
+     * the command `choose` picks (default `chooseCommand`), once per distinct
+     * view.
+     * @param choose - Picks the command for a view; receives the player's
+     * `rand`
      */
-    autoPlay(): void;
+    autoPlay(choose?: Chooser): void;
 
     /** Ends the subscription. */
     close(): void;
@@ -143,6 +152,7 @@ export async function connectScriptedPlayer(
     const listeners = new Set<() => void>();
     let playing = false;
     let lastPlayed: Option<string> = NoneOption.get();
+    let choose: Chooser = chooseCommand;
 
     const act = (screen: Screen): void => {
         if (!playing || screen.kind !== "Playing") {
@@ -150,7 +160,7 @@ export async function connectScriptedPlayer(
         }
         const key = JSON.stringify(screen.view);
         const repeated = lastPlayed.match((k) => k === key, () => false);
-        const cmd = repeated ? NoneOption.get() : chooseCommand(screen.view, rand);
+        const cmd = repeated ? NoneOption.get() : choose(screen.view, rand);
         if (cmd.isNone) {
             return;
         }
@@ -222,7 +232,8 @@ export async function connectScriptedPlayer(
         endGame:    async () => call(client.game.end.mutate()),
         leave:      async () => call(client.game.leave.mutate()),
         waitFor,
-        autoPlay:   () => {
+        autoPlay:   (chooser = chooseCommand) => {
+            choose = chooser;
             playing = true;
             const current = Option.fromNullable(screens.at(-1));
             if (current.isSome) {
