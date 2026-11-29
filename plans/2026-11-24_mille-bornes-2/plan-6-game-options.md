@@ -38,7 +38,14 @@ Status is `not started`, `in progress`, or `done (<short commit hashes>)`.
 Read the Progress table,
 then run `git log --oneline` and look for the commit messages given in each task's last step;
 a task whose commit exists is done even if the table lags.
-Run the gate (`npm run all && npm run type-check`) to confirm the tree is green before starting the next task.
+Before starting the next task, confirm the tree is as green as the last done task leaves it
+(the packages are consumed in order, so the full gate is red between Tasks 1 and 3 by design):
+
+- after Task 1, core's test, lint, type-check and build pass;
+- after Task 2, core's and the server's do too;
+- from Task 3 on, the full gate (`npm run all && npm run type-check`) passes;
+- from Task 4 on, `npm run e2e -w @repo/mille-bornes-web` passes too.
+
 A task whose files are changed but not committed is in progress: finish it from its first unticked step.
 
 ## Context for a fresh executor
@@ -441,7 +448,7 @@ and every other spec calls `createGame(page)`; none needs a change.
   both draw options are on for a new game; drop "fixed once the game is created".
 - [ ] **Step 2: Gate.** `npm run all && npm run type-check` exits 0 with only the 2 known `mille-bornes-shared` lint warnings.
 - [ ] **Step 3: End-to-end.** `npm run e2e -w @repo/mille-bornes-web` passes.
-- [ ] **Step 4: Search.** `git grep -n "SetLength\|setLength\|fixed at creation\|create form"` over `apps`, `packages/mille-bornes-core` and the two READMEs finds nothing stale.
+- [ ] **Step 4: Search.** `git grep -n "SetLength\|setLength\|fixed at creation\|create form"` over `apps/mille-bornes-game-server`, `apps/mille-bornes-web` and `packages/mille-bornes-core` finds nothing stale.
 - [ ] **Step 5: Commit** `docs: game options in the waiting room in the web README`.
 
 **Done when:** the gate and the e2e run pass, and the Progress table shows every task done.
