@@ -18,6 +18,35 @@ This plan covers milestone 1 only.
 The server (milestone 2) and web client (milestone 3) get their own plans once the core's real interfaces exist.
 The old `mille-bornes-shared`, `mille-bornes-engine`, and `mille-bornes-server` projects are reference only: copy ideas, never import them, and do not delete them in this plan.
 
+## Progress
+
+All tasks are done.
+Status is `done (<short commit hashes>)`;
+the hashes are the task's own commit and its main fix commits.
+
+| Task                                                                 | Status                           |
+| -------------------------------------------------------------------- | -------------------------------- |
+| Task 1: Package scaffold and value types                             | done (f5e8db7, 179ca9d)          |
+| Task 2: Cards and decks                                              | done (b53dd40)                   |
+| Task 3: Driving zone and rejections                                  | done (0bba495, de1644f)          |
+| Task 4: Scoring, score sheet, and race resolution                    | done (06d03b8)                   |
+| Task 5: Variants, game types, events, commands, creation, invariants | done (c3e67fe)                   |
+| Task 6: Rules, plays, turn flow, race end                            | done (0ec7b99, 192404f)          |
+| Task 7: Attacks, hazard window, Coup Fourré                          | done (7396d5a)                   |
+| Task 8: Extension offer                                              | done (2e1ca98)                   |
+| Task 9: Next race and multi-race games                               | done (3fd6fe4)                   |
+| Task 10: Views, event redaction, legal plays                         | done (11d773c)                   |
+| Task 11: Whimsical names and the pending game (lobby)                | done (3e63eec, 82cde45)          |
+| Task 12: Wire schemas and snapshot decoding                          | done (902e30c, a7e1b79)          |
+| Task 13: Robot strategy                                              | done (da99534, 43884ec, d0adcb2) |
+| Task 14: Simulation, property tests, soak, final gate                | done (55596ae, 68d9271, 407fe0d) |
+
+Status backfilled from the git history on 2026-11-29; steps are ticked to match.
+
+**Resuming.**
+Run `git log --oneline` and look for the commit messages given in each task's last step;
+a task whose commit exists is done.
+
 ## Global Constraints
 
 - Follow `AGENTS.md` and `.editorconfig`: two blank lines after imports and between class members, wrap comments at 80 columns, JSDoc with `@param`/`@returns` on exported items, camelCase file names, PascalCase types, `T`-prefixed type parameters, Zod enums, depot helpers (`Result`, `pipe`), tests named `baseName.test.mts` laid out as `describe` per module with one nested `describe` per function, two blank lines between adjacent lifecycle blocks.
@@ -145,12 +174,12 @@ All under `packages/mille-bornes-core/src/` (tests beside sources as `*.test.mts
                          isSame(a: PlayerName, b: PlayerName): boolean; }
   ```
 
-- [ ] **Step 1: Scaffold.**
+- [x] **Step 1: Scaffold.**
   `package.json`: name `@repo/mille-bornes-core`, `"type": "module"`, the same scripts as the engine package plus `"soak": "tsx ./src/soak.mts"`, `dependencies` `@repo/depot` and `zod`, `devDependencies` as the engine package plus `fast-check`.
   Add `exports` entries as modules are created.
   Run `npm install` at the repo root.
 
-- [ ] **Step 2: Write failing tests.**
+- [x] **Step 2: Write failing tests.**
   ```ts
   it("Miles.tryCreate accepts multiples of 25 and rejects the rest", () => {
       expect(Miles.tryCreate(75).succeeded).toBeTrue();
@@ -167,11 +196,11 @@ All under `packages/mille-bornes-core/src/` (tests beside sources as `*.test.mts
   - `PlayerId.create()` values are distinct and `tryCreate` accepts them back; `tryCreate("")` fails.
   - `PlayerName`: `""` and `"   "` fail; exactly 20 code points succeeds and 21 fails; `"🚗"` counts as one code point; `"A\u0000"` fails (control characters); `isSame("Zoë", "ZOË")` and `isSame("Ann", "ann")` are true (case-insensitive after NFKC normalization), `isSame("Ann", "Anne")` false.
 
-- [ ] **Step 3: Run tests, expect FAIL** (modules missing).
+- [x] **Step 3: Run tests, expect FAIL** (modules missing).
 
-- [ ] **Step 4: Implement the four modules** with the signatures above, each returning `FailedResult` with a plain message on bad input, and make `npm run build -w @repo/mille-bornes-core` succeed (this proves each `@repo/depot/...` import path resolves).
+- [x] **Step 4: Implement the four modules** with the signatures above, each returning `FailedResult` with a plain message on bad input, and make `npm run build -w @repo/mille-bornes-core` succeed (this proves each `@repo/depot/...` import path resolves).
 
-- [ ] **Step 5: Run the four test files, expect PASS; run `npm run lint -w @repo/mille-bornes-core`; commit.**
+- [x] **Step 5: Run the four test files, expect PASS; run `npm run lint -w @repo/mille-bornes-core`; commit.**
   ```bash
   git add packages/mille-bornes-core package-lock.json
   git commit -m "feat(core): scaffold mille-bornes-core with value types"
@@ -216,7 +245,7 @@ All under `packages/mille-bornes-core/src/` (tests beside sources as `*.test.mts
   ```
   `Card` keys and values come from the old `mille-bornes-shared/src/card.mts`.
 
-- [ ] **Step 1: Write failing tests.**
+- [x] **Step 1: Write failing tests.**
   ```ts
   it("createDeck has 106 cards with the standard counts", () => {
       const deck = createDeck();
@@ -238,10 +267,10 @@ All under `packages/mille-bornes-core/src/` (tests beside sources as `*.test.mts
   - `shuffleDeck("Standard", seededRand)` is a valid deck, identical for the same seeded `rand`, and not equal to `createDeck()` for a fixed seed; `shuffleDeck("Reduced", ...)` is a valid 101-card deck.
   - `deckFor([[...6 cards], [...6 cards]], [x])` puts hand 0 at deck indexes 0–5, hand 1 at 6–11, `x` at 12, and the remaining cards after it, forming a valid `ShuffledDeck` (it throws if the requested cards exceed the kind's counts).
 
-- [ ] **Step 2: Run tests, expect FAIL.**
-- [ ] **Step 3: Implement** the modules.
+- [x] **Step 2: Run tests, expect FAIL.**
+- [x] **Step 3: Implement** the modules.
   `deckFor` takes the requested cards in order and appends the remaining cards of the kind in standard order.
-- [ ] **Step 4: Run tests, expect PASS; commit** (`feat(core): cards and decks`).
+- [x] **Step 4: Run tests, expect PASS; commit** (`feat(core): cards and decks`).
 
 ---
 
@@ -280,7 +309,7 @@ All under `packages/mille-bornes-core/src/` (tests beside sources as `*.test.mts
   Later tasks add variants to `Rejection` and a message for each.
   `tripDistance` is the distance currently in force (700 or 1,000; see "Rules"), supplied by the caller.
 
-- [ ] **Step 1: Write failing tests.** Zone cases (Given → When → Then):
+- [x] **Step 1: Write failing tests.** Zone cases (Given → When → Then):
   - `newZone()`: status `NeedsRoll`, miles 0, `canMove` false.
   - `NeedsRoll` + `playRemedy(roll)` → `Rolling`, `discarded` `["Roll"]`.
   - `NeedsRoll` + `playDistance(dist25, 1000)` → `NotRolling`; `Hazard(accident)` + `playDistance(dist25, 1000)` → `BlockedByHazard{hazard:"accident"}`.
@@ -310,10 +339,10 @@ All under `packages/mille-bornes-core/src/` (tests beside sources as `*.test.mts
         .toBe("That would take you past 700 miles. You have 50 miles to go and must land on 700 exactly.");
     ```
     Format miles with a thousands separator (`1,000`).
-- [ ] **Step 2: Run tests, expect FAIL.**
-- [ ] **Step 3: Implement** the modules per the "Rules" section above and `rules.md`.
+- [x] **Step 2: Run tests, expect FAIL.**
+- [x] **Step 3: Implement** the modules per the "Rules" section above and `rules.md`.
   Every function returns a new zone; the input is never mutated.
-- [ ] **Step 4: Run tests, expect PASS; commit** (`feat(core): driving zone rules and rejections`).
+- [x] **Step 4: Run tests, expect PASS; commit** (`feat(core): driving zone rules and rejections`).
 
 ---
 
@@ -356,7 +385,7 @@ All under `packages/mille-bornes-core/src/` (tests beside sources as `*.test.mts
   ```
   Define `GameLength` and `pointsGoal` here, and have `game.mts` (Task 5) import them.
 
-- [ ] **Step 1: Write failing tests.** `scoreRace` (the team has the described zone, outcome `Exhausted` with `extensionCaller: null` unless stated; `broughtForward` is 0 unless stated):
+- [x] **Step 1: Write failing tests.** `scoreRace` (the team has the described zone, outcome `Exhausted` with `extensionCaller: null` unless stated; `broughtForward` is 0 unless stated):
   - 425 miles + Driving Ace (plain), brought forward 1,000 → `miles` 425, `milestones` 425, `safetyCount` 1, `safeties` 100, `totalForRace` 525, `combinedTotal` 1,525.
   - All four safeties, no miles → `safetyCount` 4, `safeties` 700 (4×100 + 300), `totalForRace` 700.
   - One Coup Fourré safety → `safetyCount` 1, `safeties` 100, `coupFourreCount` 1, `coupFourres` 300, `totalForRace` 400.
@@ -380,7 +409,7 @@ All under `packages/mille-bornes-core/src/` (tests beside sources as `*.test.mts
   - Short, totals `[2000, 2000]` → `NextRace`; `[2100, 2150]` → `GameOver 1`.
   - Full, totals `[5000, 4999]` → `GameOver 0`; `[4999, 4000]` → `NextRace`.
   - Three teams, Short, totals `[2100, 2100, 500]` → `NextRace`.
-- [ ] **Step 2: Run, expect FAIL. Step 3: Implement. Step 4: Run, expect PASS; commit** (`feat(core): scoring, score sheet, and race resolution`).
+- [x] **Step 2: Run, expect FAIL. Step 3: Implement. Step 4: Run, expect PASS; commit** (`feat(core): scoring, score sheet, and race resolution`).
 
 ---
 
@@ -461,7 +490,7 @@ All under `packages/mille-bornes-core/src/` (tests beside sources as `*.test.mts
   ```
   Test configs from `testHelpers.mts`: `twoByTwo()` (4 humans `Ann, Bob, Cy, Di`; teams `[[Ann, Cy],[Bob, Di]]`, `length: "Full"`), `oneOnOne()` (Ann, Bob), `threeSolo()` (Ann, Bob, Cy), and `threeByTwo()` (Ann, Bob, Cy, Di, Ed, Flo; teams `[[Ann, Di],[Bob, Ed],[Cy, Flo]]`).
 
-- [ ] **Step 1: Write failing tests.**
+- [x] **Step 1: Write failing tests.**
   ```ts
   it("createGame deals 6 cards each in turn order and auto-draws for the first player", () => {
       const { game, events } = createGame(twoByTwo(), createDeck()).throwIfFailed();
@@ -482,11 +511,11 @@ All under `packages/mille-bornes-core/src/` (tests beside sources as `*.test.mts
   - `tripDistance`: `Available` → 700; `NotApplicable` and `Called` → 1,000.
   - `checkInvariants` passes on a fresh game of each seat count and fails (message mentions the card) on a copy with one card duplicated, a hand of 8, a phase naming an unknown player, `teams.length` ≠ `config.teams.length`, `extension` `Available` in a 4-seat game, `extension` `NotApplicable` in a 2-seat game, `Called` naming a missing team, an `ExtensionOffer` while Extension is not `Available`, or a zone beyond the current trip distance.
   - `buildGame` output always passes `checkInvariants`.
-- [ ] **Step 2: Run, expect FAIL.**
-- [ ] **Step 3: Implement** `createGame` using an internal `dealRace(config, players, teams, deck, raceNumber)` that Task 9 reuses.
+- [x] **Step 2: Run, expect FAIL.**
+- [x] **Step 3: Implement** `createGame` using an internal `dealRace(config, players, teams, deck, raceNumber)` that Task 9 reuses.
   `checkInvariants` counts every physical card: hands, draw pile, discard pile, zone distance cards, safeties, an active blocking hazard, an active speed limit (as `Speed Limit`), and an in-flight hazard in `HazardIncoming`.
   The multiset must equal the variant's deck.
-- [ ] **Step 4: Run, expect PASS; commit** (`feat(core): variants, game types, creation, invariants`).
+- [x] **Step 4: Run, expect PASS; commit** (`feat(core): variants, game types, creation, invariants`).
 
 ---
 
@@ -524,7 +553,7 @@ All under `packages/mille-bornes-core/src/` (tests beside sources as `*.test.mts
   Ending a race: `scoreRace(standardScoring, zones, outcome, teams.map((t) => t.points))`, set each `team.points` to that team's `combinedTotal`, `resolveRace` on the combined totals, set phase `RaceOver` or `GameOver` carrying the `RaceResult` (the scoreboard), emit `RaceEnded` (and `GameEnded`).
   The zones are left as they were at the end of the race so the scoreboard can show them.
 
-- [ ] **Step 1: Write failing tests** (rig hands with `deckFor`/`buildGame`).
+- [x] **Step 1: Write failing tests** (rig hands with `deckFor`/`buildGame`).
   ```ts
   it("Drive moves the card to the zone and passes the turn", () => {
       const g = gameWhereAnnHolds([Card.roll, Card.dist75 /* ... */]);   // helper in the test file
@@ -548,10 +577,10 @@ All under `packages/mille-bornes-core/src/` (tests beside sources as `*.test.mts
     - Empty-handed players are skipped.
     - A `PlaySafety` by a player whose hand then becomes empty (empty pile) passes to the next player holding cards.
     - When the last card in the game is played, the race ends `Exhausted` with the winner the team with the most miles, and `"Tie"` when equal.
-- [ ] **Step 2: Run, expect FAIL.**
-- [ ] **Step 3: Implement** with small private helpers (`startTurn`, `nextPlayerWithCards`, `finishRace`).
+- [x] **Step 2: Run, expect FAIL.**
+- [x] **Step 3: Implement** with small private helpers (`startTurn`, `nextPlayerWithCards`, `finishRace`).
   Every state change builds new objects.
-- [ ] **Step 4: Run, expect PASS; commit** (`feat(core): rules, plays, turn flow, race end`).
+- [x] **Step 4: Run, expect PASS; commit** (`feat(core): rules, plays, turn flow, race end`).
 
 ---
 
@@ -576,7 +605,7 @@ All under `packages/mille-bornes-core/src/` (tests beside sources as `*.test.mts
   `CloseHazardWindow`: valid only in the window (else `NoWindowOpen`).
   It lands the hazard on the target zone (`HazardLanded`), then starts the turn of the next player after the attacker who holds cards (or ends the race as `Exhausted` if none).
 
-- [ ] **Step 1: Write failing tests.**
+- [x] **Step 1: Write failing tests.**
   - An accident played by Ann on Team 2: phase `HazardIncoming{attacker: ann, hazard: "Accident", target: 1}`, Ann's hand is 6, Team 2's zone is unchanged, events are `["HazardPlayed"]`.
   - `CloseHazardWindow` then lands it: zone status `Hazard(accident)`, events `HazardLanded, TurnStarted, CardDrawn`, next player Bob.
   - A `Drive` by anyone during the window → `WindowOpen`.
@@ -590,7 +619,7 @@ All under `packages/mille-bornes-core/src/` (tests beside sources as `*.test.mts
     - `CloseHazardWindow` in a `Turn` phase → `NoWindowOpen`.
   - Coup Fourré with an empty draw pile does not draw and does not crash (hand 5 or fewer).
   - An attack as the attacker's last card with every other hand empty still opens a window, and closing it ends the race `Exhausted`.
-- [ ] **Step 2: Run, expect FAIL. Step 3: Implement. Step 4: Run, expect PASS; commit** (`feat(core): attacks and Coup Fourré window`).
+- [x] **Step 2: Run, expect FAIL. Step 3: Implement. Step 4: Run, expect PASS; commit** (`feat(core): attacks and Coup Fourré window`).
 
 ---
 
@@ -608,7 +637,7 @@ All under `packages/mille-bornes-core/src/` (tests beside sources as `*.test.mts
   - After `Called`, the trip distance is 1,000 for every team, and a later team reaching 700 opens no offer.
   - A race that ends with `Called{caller}` still in force carries `extensionCaller: caller`, whether it ends by a completed trip or by exhaustion.
 
-- [ ] **Step 1: Write failing tests.** Use a 2-seat game where Ann has 650 and holds a 50, and a 3-seat game for the multi-opponent payouts.
+- [x] **Step 1: Write failing tests.** Use a 2-seat game where Ann has 650 and holds a 50, and a 3-seat game for the multi-opponent payouts.
   ```ts
   it("declining Extension at 700 completes the trip and ends the race", () => {
       const offered = annReaches700();                                   // helper in the test file
@@ -635,7 +664,7 @@ All under `packages/mille-bornes-core/src/` (tests beside sources as `*.test.mts
   - The 700th mile is a player's last card and every other hand is empty: the offer still opens, `CallExtension` ends the race `Exhausted` with `extensionCaller` set, and `DeclineExtension` ends it `TripCompleted`.
   - With an empty draw pile, `DeclineExtension` gives `delayedAction: true`.
   - `checkInvariants` holds after every command above.
-- [ ] **Step 2: Run, expect FAIL. Step 3: Implement. Step 4: Run, expect PASS; commit** (`feat(core): Extension offer`).
+- [x] **Step 2: Run, expect FAIL. Step 3: Implement. Step 4: Run, expect PASS; commit** (`feat(core): Extension offer`).
 
 ---
 
@@ -651,7 +680,7 @@ All under `packages/mille-bornes-core/src/` (tests beside sources as `*.test.mts
   Events: `RaceDealt, TurnStarted, CardDrawn`.
   The engine never advances on its own: `RaceOver` persists, so players can read the scoreboard, until the server issues `StartNextRace` (milestone 2 does this when the organizer taps "Deal next race").
 
-- [ ] **Step 1: Write failing tests.**
+- [x] **Step 1: Write failing tests.**
   - In `RaceOver`, every player command returns `WrongPhase` and the phase (with its scoreboard) is unchanged.
   - A scripted two-race game: the second race's `RaceScore.broughtForward` equals the first race's `combinedTotal` for each team.
   - After a `Full` race ends in `RaceOver`, `StartNextRace` gives `raceNumber` 2, empty zones, empty discard pile, points preserved, and the first player is the second player in turn order.
@@ -661,7 +690,7 @@ All under `packages/mille-bornes-core/src/` (tests beside sources as `*.test.mts
   - Quick tie on exhaustion (equal miles) → `RaceOver`, not `GameOver`.
   - **Three teams (Review Focus 5):** in a 3-team, 2-per-team game, completing the trip while both opponents have 0 miles earns the `shutout` row (500); with one opponent at 25 miles it is 0.
   - `checkInvariants` holds after every command in a scripted two-race game.
-- [ ] **Step 2: Run, expect FAIL. Step 3: Implement. Step 4: Run, expect PASS; commit** (`feat(core): next race and multi-race games`).
+- [x] **Step 2: Run, expect FAIL. Step 3: Implement. Step 4: Run, expect PASS; commit** (`feat(core): next race and multi-race games`).
 
 ---
 
@@ -698,7 +727,7 @@ All under `packages/mille-bornes-core/src/` (tests beside sources as `*.test.mts
   Seats never carry `kind`; `reveal` exists only in `GameOver`.
   `candidateCommands` includes `CallExtension` and `DeclineExtension` only for the decider during an `ExtensionOffer`.
 
-- [ ] **Step 1: Write failing tests.**
+- [x] **Step 1: Write failing tests.**
   - With distinctive hands via `deckFor`, `view.me.hand` equals the viewer's hand and no other hand's card appears in the serialized view beyond what is public.
   - In `RaceOver` and `GameOver` the view's `result.scores` has one `RaceScore` per team with every row present (including `broughtForward`, `extension`, and `combinedTotal`), and `teams[i].zone` still shows the finished race's miles, safeties, and Coup Fourrés, so the client can render the full score sheet for every team.
   - No key named `hand` on seats, no key `drawPile` (only `drawPileCount`), and `JSON.stringify(view)` contains no `"Robot"` before `GameOver` but does in `reveal` at `GameOver`.
@@ -708,7 +737,7 @@ All under `packages/mille-bornes-core/src/` (tests beside sources as `*.test.mts
   - During an `ExtensionOffer` the decider's `legalPlays` is exactly `CallExtension` and `DeclineExtension`; every other player's is empty.
   - For each scripted rejected command, `checkCommand(contextFromView(view), cmd)` returns the same `Rejection` as `applyPlayerCommand` on the full game.
   - During the hazard window, only team members holding the counter-safety have `CoupFourre` in `legalPlays`; others see no plays.
-- [ ] **Step 2: Run, expect FAIL. Step 3: Implement. Step 4: Run, expect PASS; commit** (`feat(core): views, redaction, legal plays`).
+- [x] **Step 2: Run, expect FAIL. Step 3: Implement. Step 4: Run, expect PASS; commit** (`feat(core): views, redaction, legal plays`).
 
 ---
 
@@ -745,7 +774,7 @@ All under `packages/mille-bornes-core/src/` (tests beside sources as `*.test.mts
   `describeRejection` gets plain messages for all new variants, e.g. `UnsupportedPlayerCount{count: 5}` → "Mille Bornes needs 2, 3, 4, or 6 players. You have 5, so add a robot."
   Choose the message's advice from the count: 1 → "add a robot", 5 → "add a robot", 7 or more → "remove someone".
 
-- [ ] **Step 1: Write failing tests.**
+- [x] **Step 1: Write failing tests.**
   - Pool: at least 30 names, all distinct under `isSame`.
   - `pickWhimsicalName` never returns a taken name (including a case-variant) and fails only when the pool is exhausted.
   - The organizer alone → `readiness` fails `UnsupportedPlayerCount{count: 1}`; adding a robot → `Ok` with 2 teams of 1.
@@ -757,7 +786,7 @@ All under `packages/mille-bornes-core/src/` (tests beside sources as `*.test.mts
   - `AddHuman` for another player's id → `NotOrganizer`.
   - `readiness(...)` returns a `GameConfig` that `validateGameConfig` accepts, with `teams` equal to `teamLayout`.
   - `beginGame` by a non-organizer → `NotOrganizer`; by the organizer returns the same `Applied` as `createGame(config, deck)`; a deck of the wrong kind surfaces the failure.
-- [ ] **Step 2: Run, expect FAIL. Step 3: Implement. Step 4: Run, expect PASS; commit** (`feat(core): whimsical names and pending game`).
+- [x] **Step 2: Run, expect FAIL. Step 3: Implement. Step 4: Run, expect PASS; commit** (`feat(core): whimsical names and pending game`).
 
 ---
 
@@ -781,13 +810,13 @@ All under `packages/mille-bornes-core/src/` (tests beside sources as `*.test.mts
   Cap array sizes (hands ≤ 7, teams ≤ 3, players ≤ 6, a deck ≤ 106, pending seats ≤ 6).
   Apply `validateGameConfig` and `checkInvariants` after parsing.
 
-- [ ] **Step 1: Write failing tests.**
+- [x] **Step 1: Write failing tests.**
   - `playerCommandSchema` accepts one valid example of each command type, including `CallExtension` and `DeclineExtension`.
   - It rejects an unknown `type`, an extra field, `{type:"Drive", card:"Roll"}`, `targetTeam: 5`, and `null`.
   - `decodeGame(JSON.parse(JSON.stringify(encodeGame(g))))` equals `g` for a fresh game of each seat count (2, 3, 4, 6) and for mid-game states (a hazard window open, zones with safeties, an `ExtensionOffer`, `extension` `Called`, `RaceOver`).
   - **Hostile JSON (Review Focus 3):** `decodeGame` returns a failed `Result` (no throw) for `null`, `{}`, a game with a duplicated card, a hand of 8, a phase naming an unknown player, a mismatched team count, an unknown card string, an extra top-level property, `extension` `Available` in a 4-seat game, and an `ExtensionOffer` phase whose team is not at 700 miles.
   - `decodePendingGame` rejects duplicate seat ids, duplicate names differing by case, and more than 6 seats.
-- [ ] **Step 2: Run, expect FAIL. Step 3: Implement. Step 4: Run, expect PASS; commit** (`feat(core): wire schemas and snapshot decoding`).
+- [x] **Step 2: Run, expect FAIL. Step 3: Implement. Step 4: Run, expect PASS; commit** (`feat(core): wire schemas and snapshot decoding`).
 
 ---
 
@@ -806,7 +835,7 @@ All under `packages/mille-bornes-core/src/` (tests beside sources as `*.test.mts
   Always returns a member of `legalPlays(view)`.
   Priority: a Coup Fourré if it is on the target team and holds the counter; during an Extension offer for it, `CallExtension` when its team leads every other team by at least 100 miles, else `DeclineExtension`; on its turn, `Drive` the largest card that completes or advances the trip, else a cure or remedy for an active hazard, else `Roll` when stopped, else a safety, else an `Attack` on the team with the most miles, else the least useful `Discard`.
 
-- [ ] **Step 1: Write failing tests** with scripted views:
+- [x] **Step 1: Write failing tests** with scripted views:
   - Holding a trip-completing `Drive` → chosen.
   - On the target team of `HazardIncoming` while holding the counter → `CoupFourre`; not holding it → `null`.
   - `NeedsRoll` holding `Roll` → `Remedy Roll`.
@@ -815,7 +844,7 @@ All under `packages/mille-bornes-core/src/` (tests beside sources as `*.test.mts
   - Not its turn → `null`.
   - Extension offer for the robot with a 150-mile lead → `CallExtension`; with a 50-mile lead → `DeclineExtension`; an offer for someone else → `null`.
   - Across 200 random reachable views (use the Task 14 simulation helper once available; until then, scripted), the returned command is always in `legalPlays`.
-- [ ] **Step 2: Run, expect FAIL. Step 3: Implement. Step 4: Run, expect PASS; commit** (`feat(core): robot strategy`).
+- [x] **Step 2: Run, expect FAIL. Step 3: Implement. Step 4: Run, expect PASS; commit** (`feat(core): robot strategy`).
 
 ---
 
@@ -839,7 +868,7 @@ All under `packages/mille-bornes-core/src/` (tests beside sources as `*.test.mts
   ```
   `soak.mts`: `npm run soak -w @repo/mille-bornes-core -- <games>` plays that many seeded games over varied configs, prints each failing seed, and exits non-zero on any failure.
 
-- [ ] **Step 1: Write failing tests** with `fast-check`.
+- [x] **Step 1: Write failing tests** with `fast-check`.
   - For every supported seat count (2, 3, 4, 6, with the matching team layout), each game length, and arbitrary seeds (`numRuns: 200`): `playGame` succeeds, ends in `GameOver`, and every step satisfied `checkInvariants`.
   - Across those games, at least one race in the 2-, 3-, and 6-seat runs reaches an `ExtensionOffer` and at least one has `extension` `Called` (assert over a fixed batch of seeds so the property tests really exercise Extension).
   - Extension payouts: in every finished race whose outcome has `extensionCaller` set, the `extension` rows are 200 for the caller only when the caller completed the trip, and otherwise 200 for every team except the caller and 0 for the caller.
@@ -848,8 +877,8 @@ All under `packages/mille-bornes-core/src/` (tests beside sources as `*.test.mts
   - `legalPlays` agrees with the engine: every command in `legalPlays(view)` is accepted by `applyPlayerCommand`, and every other candidate is rejected.
   - Every command `chooseCommand` returns is accepted by the engine (reachable views from simulated games).
   - `seededRandom(7)` produces the same sequence on every call.
-- [ ] **Step 2: Run, expect FAIL. Step 3: Implement** `simulation.mts` and `soak.mts`.
-- [ ] **Step 4: Run the new tests, expect PASS.**
+- [x] **Step 2: Run, expect FAIL. Step 3: Implement** `simulation.mts` and `soak.mts`.
+- [x] **Step 4: Run the new tests, expect PASS.**
   Fix any real engine bug the property tests reveal in the module that owns it, and add a pinning example test for it in that module's test file.
-- [ ] **Step 5: Run `npm run soak -w @repo/mille-bornes-core -- 2000`, expect exit code 0 and no failing seeds.**
-- [ ] **Step 6: Run the final gate from the repo root: `npm run all && npm run type-check`, expect success; commit** (`feat(core): simulation, soak script, and property tests`).
+- [x] **Step 5: Run `npm run soak -w @repo/mille-bornes-core -- 2000`, expect exit code 0 and no failing seeds.**
+- [x] **Step 6: Run the final gate from the repo root: `npm run all && npm run type-check`, expect success; commit** (`feat(core): simulation, soak script, and property tests`).
