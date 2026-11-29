@@ -343,13 +343,13 @@ Both off is **classic mode**: the rules described everywhere else in this docume
   a remedy for their hazard or speed limit, a needed Roll,
   a hazard that could hit the robot's own team,
   or a distance card that completes their trip.
-  An exposed card is discarded after the unexposed cards worth less than a 150-mile card,
-  and before the cards to keep.
+  An exposed card is discarded after the unexposed cards worth up to a spare remedy (a 100-mile card or less),
+  and before the cards to keep (a 200-mile card or a safety).
 
 #### Calls made by the author
 
 The owner confirmed the first two (answers 1 and 3 in "Owner's answers to the open questions" of `plan-5-draw-options.md`);
-the other two are design choices that were not put to the owner.
+the others are design choices that were not put to the owner.
 
 - **The cap applies at every draw point**, also in a draw step where the player could have taken the discard top
   (confirmed by the owner).
