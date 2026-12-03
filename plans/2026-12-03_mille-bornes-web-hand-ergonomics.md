@@ -81,8 +81,9 @@ and leaves Play a narrow 44×44 square.
 
 - The ❓ is hidden until focused, as above.
 - The "Play on …" label stays where it is, over the lane's miles.
-- Discard keeps its button beside the pile.
-  Making the whole pile the target is a possible follow-up.
+- Discard keeps its label beside the pile.
+  The whole pile is the button too (done on the user's request after the build):
+  the "Discard" label is inside the button, outside the pile's box.
 
 ## Left to the builder
 

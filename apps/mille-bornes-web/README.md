@@ -44,7 +44,7 @@ until the game starts
 At the table a player taps a card, then where it goes:
 the lane it lands on (the player's own for most cards,
 an opponent's for an attack; the whole lane is the target)
-or the discard pile.
+or the discard pile (the whole pile is the target, too).
 When a game allows drawing from the discard pile,
 the turn starts with a tap on a pile
 (the draw step):

@@ -1075,9 +1075,9 @@ button.pile {
  * The buttons of a lane and of the discard pile are laid out of the flow, so
  * picking a card up (or putting it down) moves nothing on the table, and
  * where they cover nothing the player needs to see: the label of a lane
- * over its miles, the Discard button beside the pile.  The lane's button is
- * the whole lane (nothing else in it is a control), so a thumb need not
- * reach the label.
+ * over its miles, the label of Discard beside the pile.  Each button is the
+ * whole lane or the whole pile (nothing else in them is a control), so a
+ * thumb need not reach the label.
  */
 .lane-target {
     position: absolute;
@@ -1115,11 +1115,36 @@ button.pile {
 
 .pile-target {
     position: absolute;
+    inset: 0;
+    padding: 0;
+    border: 0;
+    border-radius: inherit;
+    background: transparent;
+    cursor: pointer;
+    touch-action: manipulation;
+}
+
+.pile-target:active {
+    background: rgb(28 46 128 / 12%);
+}
+
+.pile-target:focus-visible {
+    outline: 3px solid var(--color-text);
+    outline-offset: -3px;
+}
+
+/* Beside the pile, which is the button; a tap on the label is a tap on it. */
+.pile-target-label {
+    position: absolute;
     inset-block-start: 50%;
     inset-inline-start: calc(100% + var(--space-1));
-    margin: 0;
-    padding: var(--space-1);
+    padding: var(--space-1) var(--space-2);
+    border: 2px solid var(--color-accent);
+    border-radius: 0.5rem;
+    background: var(--color-accent);
+    color: var(--color-on-accent);
     font-size: 0.8rem;
+    font-weight: 600;
     transform: translateY(-50%);
     white-space: nowrap;
 }

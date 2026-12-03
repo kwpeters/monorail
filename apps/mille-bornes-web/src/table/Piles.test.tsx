@@ -81,6 +81,30 @@ describe("Piles", () => {
             expect(onDiscard).toHaveBeenCalledOnce();
         });
 
+
+        it("has one Discard button, the whole pile, with its label beside it", () => {
+            const onDiscard = vi.fn();
+            render(
+                <Piles
+                    drawPileCount={10}
+                    discardTop={new SomeOption(Card.roll)}
+                    onDiscard={new SomeOption(onDiscard)}
+                    onDraw={none}
+                    onTakeDiscard={none}
+                    drawStep={false}
+                />
+            );
+            const pile = screen.getByRole("group", { name: "Discard pile" });
+            const button = within(pile).getByRole("button", { name: "Discard" });
+            expect(button).toHaveClass("pile-target");
+            expect(button).toHaveTextContent(/^Discard$/u);
+            const label = button.querySelector(".pile-target-label");
+            expect(label).not.toBeNull();
+            // A tap on the label is a tap on the button.
+            fireEvent.click(label!);
+            expect(onDiscard).toHaveBeenCalledOnce();
+        });
+
     });
 
 

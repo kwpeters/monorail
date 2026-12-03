@@ -55,7 +55,7 @@ function drawPile(count: number, onDraw: Option<() => void>): ReactElement {
 /**
  * The draw pile with its card count and the discard pile showing its top
  * card, or an empty state.  While a card that can be discarded is picked up,
- * the discard pile has a Discard button.  In the viewer's draw step the draw
+ * the whole discard pile is a Discard button, with its label beside it.  In the viewer's draw step the draw
  * pile is a button, and so is a discard pile with a card on it; an empty one
  * is dimmed, so the draw pile is visibly the only choice.
  * @param props - The draw pile count, the top of the discard pile, the
@@ -90,12 +90,8 @@ export function Piles(props: PilesProps): ReactElement {
                     {discardTop.isSome ? <CardView card={discardTop.value} /> : null}
                     {discardTop.isNone && onDiscard.isNone ? <span>Discard</span> : null}
                     {onDiscard.isSome ?
-                        <button
-                            type="button"
-                            className="button primary pile-target"
-                            onClick={onDiscard.value}
-                        >
-                            Discard
+                        <button type="button" className="pile-target" onClick={onDiscard.value}>
+                            <span className="pile-target-label">Discard</span>
                         </button> :
                         null}
                 </div>}

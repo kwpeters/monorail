@@ -298,8 +298,8 @@ for (const [name, size] of sizes) {
         await expect(ann.getByRole("button", { name: "Discard", exact: true })).toBeVisible();
         expectStill(before, await measure(ann), "when a card is picked up");
 
-        // The Discard button is beside the pile and still on screen.
-        const edge = await ann.locator(".pile-target").evaluate((el) => {
+        // The Discard label is beside the pile and still on screen.
+        const edge = await ann.locator(".pile-target-label").evaluate((el) => {
             return { right: el.getBoundingClientRect().right, width: window.innerWidth };
         });
         expect(edge.right, "the Discard button is on screen").toBeLessThanOrEqual(edge.width);
