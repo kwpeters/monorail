@@ -70,6 +70,13 @@ and leaves Play a narrow 44×44 square.
    Cards use the full width.
    Check the `max-width: 20rem` container rule that exists for the column.
 
+5. **Lane first when scrolling (decided with the user during the build).**
+   Picking a card scrolls its targets out from under the hand, as before,
+   but the topmost lane target is kept fully on screen:
+   on a 320 x 568 phone with three teams, Discard may stay under the hand
+   (the player scrolls to it) rather than push the own lane out of view.
+   `scrollToUncover` takes the lane as `keep` and can scroll back up to it.
+
 ## Calls I made (not yet agreed)
 
 - The ❓ is hidden until focused, as above.

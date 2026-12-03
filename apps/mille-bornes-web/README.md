@@ -160,4 +160,8 @@ in its folder under `test-results/`;
 - On a screen shorter than the table (a 320 x 568 phone, say),
   the hand stays at the bottom while the rest scrolls under it.
   Picking up a card scrolls its Discard and lane buttons out from under the hand,
-  which can scroll the top lane out of view above.
+  but the lane comes first:
+  the scroll stops before the topmost lane leaves the top of the screen
+  (and scrolls back up to it if an earlier scroll left it there),
+  so on the shortest screens Discard may stay under the hand
+  until the player scrolls to it.

@@ -89,15 +89,21 @@ function barView(live: PlayerView, shown: PlayerView): PlayerView {
 
 
 // Scrolls the page down until none of the elements that match is under the
-// hand.  Instant, so it is the same under reduced motion.
-function uncover(root: HTMLElement | null, selector: string): void {
+// hand, as far as the topmost element that matches `keepSelector` can stay on
+// screen (see scrollToUncover).  Instant, so it is the same under reduced
+// motion.
+function uncover(root: HTMLElement | null, selector: string, keepSelector?: string): void {
     const handBox = root?.querySelector(".hand")?.getBoundingClientRect();
     if (root === null || handBox === undefined) {
         return;
     }
     const targets = [...root.querySelectorAll(selector)].map((t) => t.getBoundingClientRect());
-    const by = scrollToUncover(targets, handBox);
-    if (by > 0) {
+    const kept = keepSelector === undefined ?
+        [] :
+        [...root.querySelectorAll(keepSelector)].map((t) => t.getBoundingClientRect());
+    const keep = kept.length === 0 ? undefined : kept.reduce((a, b) => b.top < a.top ? b : a);
+    const by = scrollToUncover(targets, handBox, keep);
+    if (by !== 0) {
         window.scrollBy({ top: by, behavior: "instant" });
     }
 }
@@ -169,7 +175,7 @@ export function GameScreen(props: GameScreenProps): ReactElement {
     const pickedIndex = selection.kind === "Card" ? selection.index : -1;
     useLayoutEffect(() => {
         if (pickedIndex >= 0) {
-            uncover(tableRef.current, ".pile-target, .lane-target");
+            uncover(tableRef.current, ".pile-target, .lane-target", ".lane-target");
         }
     }, [pickedIndex]);
     const drawPhase = view.phase.kind === "Drawing" && view.phase.player === view.me.id ?

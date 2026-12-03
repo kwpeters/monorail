@@ -107,8 +107,10 @@ interface TargetCheck {
 
 /**
  * Checks that the Discard button is on screen, on top at its centre and at
- * least 44 x 44, and that every lane button (the whole lane) has a part on
- * screen above the hand, at least 24 px high, that is on top at its centre.  One read of the page decides whether a card is still picked up
+ * least 44 x 44 (unless the topmost lane is fully in view and Discard is the
+ * price of that), and that every lane button (the whole lane) has a part on
+ * screen above the hand, at least 24 px high, that is on top at its centre.
+ * One read of the page decides whether a card is still picked up
  * and checks it: the pick can be dropped between the caller seeing it and
  * this read (the robots' moves bring new screens, more often when the machine
  * is busy), and then the buttons are rightly gone; and a hazard window against
@@ -142,7 +144,16 @@ async function checkTargets(page: Page): Promise<TargetCheck> {
         }
         else {
             const r = discard.getBoundingClientRect();
-            if (r.top < 0 || r.bottom > window.innerHeight || !onTop(discard)) {
+            // On a short screen the lane comes first (see scrollToUncover): the
+            // scroll stops before the topmost lane leaves the screen, so Discard
+            // may stay under the hand, but only while that lane is fully in view.
+            const boxes = [...document.querySelectorAll(".lane-target")]
+            .map((l) => l.getBoundingClientRect());
+            const first = boxes.sort((a, b) => a.top - b.top)[0];
+            const handTopNow = document.querySelector(".hand")?.getBoundingClientRect().top ?? NaN;
+            const laneInView = first !== undefined && first.top >= -0.5 &&
+                first.bottom <= handTopNow + 0.5;
+            if ((r.top < 0 || r.bottom > window.innerHeight || !onTop(discard)) && !laneInView) {
                 // Enough to tell a covered button from a scroll that did not happen.
                 const handTop = document.querySelector(".hand")?.getBoundingClientRect().top ?? NaN;
                 problems.push(`Discard is covered or off screen at ${r.top.toString()} ` +
