@@ -107,8 +107,8 @@ interface TargetCheck {
 
 /**
  * Checks that the Discard button is on screen, on top at its centre and at
- * least 44 x 44 (unless the topmost lane is fully in view and Discard is the
- * price of that), and that every lane button (the whole lane) has a part on
+ * least 44 x 44 (unless the topmost lane is at the top of the screen, fully in view,
+ * and Discard is the price of that), and that every lane button (the whole lane) has a part on
  * screen above the hand, at least 24 px high, that is on top at its centre.
  * One read of the page decides whether a card is still picked up
  * and checks it: the pick can be dropped between the caller seeing it and
@@ -145,13 +145,14 @@ async function checkTargets(page: Page): Promise<TargetCheck> {
         else {
             const r = discard.getBoundingClientRect();
             // On a short screen the lane comes first (see scrollToUncover): the
-            // scroll stops before the topmost lane leaves the screen, so Discard
-            // may stay under the hand, but only while that lane is fully in view.
+            // scroll stops 8 px short of the topmost lane leaving the screen, so
+            // Discard may stay under the hand, but only once the lane is at the
+            // top, fully in view; a lane lower down means it could scroll more.
             const boxes = [...document.querySelectorAll(".lane-target")]
             .map((l) => l.getBoundingClientRect());
             const first = boxes.sort((a, b) => a.top - b.top)[0];
             const handTopNow = document.querySelector(".hand")?.getBoundingClientRect().top ?? NaN;
-            const laneInView = first !== undefined && first.top >= -0.5 &&
+            const laneInView = first !== undefined && first.top >= -0.5 && first.top <= 9 &&
                 first.bottom <= handTopNow + 0.5;
             if ((r.top < 0 || r.bottom > window.innerHeight || !onTop(discard)) && !laneInView) {
                 // Enough to tell a covered button from a scroll that did not happen.

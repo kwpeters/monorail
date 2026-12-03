@@ -110,7 +110,7 @@ describe("Hand", () => {
             expect(roll).toBeEnabled();
             expect(cardButton("50 miles")).not.toHaveAttribute("aria-disabled");
             fireEvent.click(roll);
-            expect(props.onTap).toHaveBeenCalledWith(Card.roll, 0);
+            expect(props.onTap).toHaveBeenCalledWith(Card.roll, 0, true);
         });
 
 
@@ -128,7 +128,16 @@ describe("Hand", () => {
         it("reports a tap with the card and its position", () => {
             const { props } = showHand([Card.dist25, Card.stop]);
             fireEvent.click(cardButton("Stop"));
-            expect(props.onTap).toHaveBeenCalledExactlyOnceWith(Card.stop, 1);
+            expect(props.onTap).toHaveBeenCalledExactlyOnceWith(Card.stop, 1, true);
+        });
+
+
+        it("says whether a tap came from a pointer or not", () => {
+            const { props } = showHand([Card.dist25]);
+            fireEvent.click(cardButton("25 miles"), { detail: 1 });
+            expect(props.onTap).toHaveBeenLastCalledWith(Card.dist25, 0, false);
+            fireEvent.click(cardButton("25 miles"), { detail: 0 });
+            expect(props.onTap).toHaveBeenLastCalledWith(Card.dist25, 0, true);
         });
 
     });

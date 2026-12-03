@@ -16,8 +16,12 @@ export interface HandProps {
     playable: (card: Card) => boolean;
     /** Whether a card answers the hazard in flight; it glows. */
     counter:  (card: Card) => boolean;
-    /** A card was tapped (not long-pressed). */
-    onTap:    (card: Card, index: number) => void;
+    /**
+     * A card was tapped (not long-pressed); `viaKeyboard` is set when it was
+     * not a pointer (a key, or an assistive technology), which has no tap to
+     * follow to the table.
+     */
+    onTap:    (card: Card, index: number, viaKeyboard: boolean) => void;
     /**
      * The places of cards still flying in: each keeps its room but is not
      * seen, tapped, focused or read out until its card lands there.
@@ -42,7 +46,7 @@ interface HandCardProps {
     selected:    boolean;
     playable:    boolean;
     counter:     boolean;
-    onTap:       () => void;
+    onTap:       (viaKeyboard: boolean) => void;
     onLongPress: (button: HTMLButtonElement) => void;
 }
 
@@ -95,12 +99,13 @@ function HandCard(props: HandCardProps): ReactElement {
             onPointerCancel={cancel}
             onPointerLeave={cancel}
             onContextMenu={(e) => e.preventDefault()}
-            onClick={() => {
+            onClick={(e) => {
                 if (longPressed.current) {
                     longPressed.current = false;
                     return;
                 }
-                onTap();
+                // A click from a pointer has a detail of 1 or more; a key's has 0.
+                onTap(e.detail === 0);
             }}
         >
             <CardView card={card} />
@@ -162,7 +167,7 @@ export function Hand(props: HandProps): ReactElement {
                             selected={selected.isSome && selected.value === i}
                             playable={playable(card)}
                             counter={counter(card)}
-                            onTap={() => onTap(card, i)}
+                            onTap={(viaKeyboard) => onTap(card, i, viaKeyboard)}
                             onLongPress={(button) => setHelp(new SomeOption({ card, button }))}
                         />
                     </li>

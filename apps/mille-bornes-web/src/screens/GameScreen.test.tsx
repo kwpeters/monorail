@@ -1000,6 +1000,61 @@ describe("GameScreen", () => {
         });
 
 
+        describe("with a lane to play on", () => {
+
+            // jsdom has no layout: the hand covers the bottom of a 568 px
+            // screen; the lane and the Discard button are where the test says.
+            function layout(lane: [number, number], discard: [number, number]): () => void {
+                const box = (top: number, bottom: number): DOMRect => new DOMRect(
+                    0, top, 0, bottom - top
+                );
+                const rect = vi.spyOn(Element.prototype, "getBoundingClientRect")
+                .mockImplementation(function rectOf(this: Element) {
+                    return this.classList.contains("hand") ? box(330, 552) :
+                        this.classList.contains("lane-target") ? box(...lane) :
+                            this.classList.contains("pile-target") ? box(...discard) :
+                                box(0, 0);
+                });
+                return () => rect.mockRestore();
+            }
+
+
+            it("scrolls back up to a lane an earlier scroll left above the screen", () => {
+                const restore = layout([-60, 40], [480, 524]);
+                const scrollBy = vi.spyOn(window, "scrollBy").mockImplementation(() => undefined);
+                try {
+                    show(ann());
+                    fireEvent.click(card("50 miles"));
+                    expect(scrollBy).toHaveBeenCalledExactlyOnceWith({
+                        top: -60, behavior: "instant"
+                    });
+                }
+                finally {
+                    restore();
+                    scrollBy.mockRestore();
+                }
+            });
+
+
+            it("keeps the lane on screen and leaves Discard under the hand", () => {
+                const restore = layout([20, 120], [480, 524]);
+                const scrollBy = vi.spyOn(window, "scrollBy").mockImplementation(() => undefined);
+                try {
+                    show(ann());
+                    fireEvent.click(card("50 miles"));
+                    expect(scrollBy).toHaveBeenCalledExactlyOnceWith({
+                        top: 20 - 8, behavior: "instant"
+                    });
+                }
+                finally {
+                    restore();
+                    scrollBy.mockRestore();
+                }
+            });
+
+        });
+
+
         it("does not scroll when the targets are clear of the hand", () => {
             const scrollBy = vi.spyOn(window, "scrollBy").mockImplementation(() => undefined);
             try {
@@ -1113,9 +1168,28 @@ describe("GameScreen", () => {
             await tabTo(card("100 miles"));
             await user.keyboard(" ");
             expect(card("100 miles")).toHaveAttribute("aria-pressed", "true");
-            await tabTo(playButton());
+            // The targets are above the hand: a pick from the keyboard takes the
+            // focus to the first of them, so Tab need not go back across the table.
+            expect(playButton()).toHaveFocus();
             await user.keyboard("{Enter}");
             expect(fake.procs.play).toHaveBeenCalledExactlyOnceWith({ type: "Drive", card: "100" });
+        });
+
+
+        it("moves the focus to Discard when a card picked from the keyboard has no play", async () => {
+            const user = userEvent.setup();
+            show(ann());
+            card("Roll").focus();
+            await user.keyboard(" ");
+            expect(screen.getByRole("button", { name: "Discard" })).toHaveFocus();
+        });
+
+
+        it("leaves the focus on the card for a tap with a pointer", async () => {
+            const user = userEvent.setup();
+            show(ann());
+            await user.click(card("50 miles"));
+            expect(playButton()).not.toHaveFocus();
         });
 
 

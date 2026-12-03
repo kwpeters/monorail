@@ -173,10 +173,19 @@ export function GameScreen(props: GameScreenProps): ReactElement {
     // so the player can still scroll.
     const tableRef = useRef<HTMLElement>(null);
     const pickedIndex = selection.kind === "Card" ? selection.index : -1;
+    // Set by a pick from the keyboard: the targets are above the hand, so the
+    // focus follows the card to the first of them (a lane, else Discard).
+    const focusTarget = useRef(false);
     useLayoutEffect(() => {
         if (pickedIndex >= 0) {
             uncover(tableRef.current, ".pile-target, .lane-target", ".lane-target");
+            if (focusTarget.current) {
+                const target = tableRef.current?.querySelector<HTMLElement>(".lane-target") ??
+                    tableRef.current?.querySelector<HTMLElement>(".pile-target");
+                target?.focus({ preventScroll: true });
+            }
         }
+        focusTarget.current = false;
     }, [pickedIndex]);
     const drawPhase = view.phase.kind === "Drawing" && view.phase.player === view.me.id ?
         view.phase :
@@ -228,7 +237,7 @@ export function GameScreen(props: GameScreenProps): ReactElement {
 
     const sender = (command: PlayerCommand) => (): void => void send(command);
 
-    const tapCard = (card: Card, index: number): void => {
+    const tapCard = (card: Card, index: number, viaKeyboard: boolean): void => {
         if (inFlight.current) {
             return;
         }
@@ -239,6 +248,7 @@ export function GameScreen(props: GameScreenProps): ReactElement {
         }
         // A card with no play can still be picked up to discard it.
         if (isSelected || targets.kind !== "None" || targets.discard.isSome) {
+            focusTarget.current = viaKeyboard && !isSelected;
             dispatch({ type: "TapCard", card, index });
         }
     };
