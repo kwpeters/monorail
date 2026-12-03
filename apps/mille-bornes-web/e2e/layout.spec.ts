@@ -277,3 +277,35 @@ test("the What's this? button takes no room until a keyboard focuses it", async 
     });
     expect(inside, "the focused help button is inside the hand").toBe(true);
 });
+
+
+test("at 320 x 568 a long last move stays within its two reserved lines", async ({ openPhone }) => {
+    const ann = await openPhone(smallPhone);
+    await enterName(ann, "Ann");
+    await createGame(ann);
+    await fillWithRobots(ann, 3);
+    await startGame(ann);
+
+    // A third line would push the whole table down: the row is above it.
+    const heights = await ann.evaluate(() => {
+        const line = document.querySelector(".last-move")!;
+        const kept = [...line.childNodes];
+        const heightWith = (text: string): number => {
+            // Keeps the 💬 the line starts with, which takes room too.
+            line.replaceChildren(kept[0]!.cloneNode(true), text);
+            return line.getBoundingClientRect().height;
+        };
+        const reserved = heightWith("Good luck!");
+        const long = [
+            "Sir Honks-a-Lot blocked Flat Tire with a Coup Fourre, playing Puncture Proof!",
+            "Team 2 reached 700 miles. Baron von Beepington can stop or go for 1,000."
+        ].map(heightWith);
+        line.replaceChildren(...kept);
+        return { reserved, long };
+    });
+    for (const height of heights.long) {
+        expect(height, "a long move does not grow the box").toBeLessThanOrEqual(
+            heights.reserved + 0.5
+        );
+    }
+});

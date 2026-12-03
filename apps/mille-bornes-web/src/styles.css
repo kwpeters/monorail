@@ -689,11 +689,13 @@ svg {
 /*
  * The second row of the message box: the top bar's color under a dark band.
  * White on the band measures 7.76:1 on green, 9.12:1 on red and 9.63:1 on
- * blue.  Two lines are reserved, so a long name does not move the piles.
+ * blue.  Two lines are reserved, so a long name does not move the table
+ * under it; the side padding is no more than --space-2, or many moves with a
+ * long name (a Coup Fourre, an Extension) need a third line at 320px.
  */
 .last-move {
     min-block-size: calc(2 * 1.4 * 0.9rem + 2 * var(--space-1));
-    padding: var(--space-1) var(--space-3);
+    padding: var(--space-1) var(--space-2);
     border-radius: 0 0 0.5rem 0.5rem;
     background-image: linear-gradient(rgb(0 0 0 / 22%), rgb(0 0 0 / 22%));
     color: #ffffff;
