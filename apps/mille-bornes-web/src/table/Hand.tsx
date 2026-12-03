@@ -120,9 +120,9 @@ interface Help {
 
 /**
  * The viewer's cards, in hand order, as toggle buttons: tapping one reports
- * it, a long press explains it, and the picked-up card shows a "What's this?"
- * button (a question mark) that explains it too (the way in for a keyboard,
- * and for anyone who does not know the long press).  Playing is done on the
+ * it, a long press explains it, and the picked-up card has a "What's this?"
+ * button (a question mark) that explains it too (the way in for a keyboard).
+ * It is shown only while it has the focus.  Playing is done on the
  * table: a lane or the discard pile.  The cards wrap on narrow screens, so
  * nothing is clipped.  A card still
  * flying in (`hidden`) has its place, but shows only once it lands.
@@ -168,22 +168,20 @@ export function Hand(props: HandProps): ReactElement {
                     </li>
                 ))}
             </ul>
-            {/* Always there, so the cards stay put when a card is picked up. */}
-            <div className="hand-actions">
-                {picked.isSome ?
-                    <button
-                        type="button"
-                        className="button"
-                        onClick={(e) => {
-                            const button = e.currentTarget;
-                            setHelp(new SomeOption({ card: picked.value, button }));
-                        }}
-                    >
-                        <span aria-hidden="true">❓</span>
-                        <span className="visually-hidden">What's this?</span>
-                    </button> :
-                    null}
-            </div>
+            {/* Clipped away until focused, so it takes no room from the cards. */}
+            {picked.isSome ?
+                <button
+                    type="button"
+                    className="button hand-help"
+                    onClick={(e) => {
+                        const button = e.currentTarget;
+                        setHelp(new SomeOption({ card: picked.value, button }));
+                    }}
+                >
+                    <span aria-hidden="true">❓</span>
+                    <span className="visually-hidden">What's this?</span>
+                </button> :
+                null}
             {help.isSome ? <CardHelp card={help.value.card} onClose={closeHelp} /> : null}
         </section>
     );

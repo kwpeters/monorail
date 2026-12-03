@@ -1,6 +1,7 @@
 import { NoneOption, SomeOption } from "@repo/depot/option";
 import { Card } from "@repo/mille-bornes-core/card";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cardFace } from "../text/cardFace.mjs";
 import { Hand, type HandProps } from "./Hand.js";
@@ -128,6 +129,36 @@ describe("Hand", () => {
             const { props } = showHand([Card.dist25, Card.stop]);
             fireEvent.click(cardButton("Stop"));
             expect(props.onTap).toHaveBeenCalledExactlyOnceWith(Card.stop, 1);
+        });
+
+    });
+
+
+    describe("the space beside the cards", () => {
+
+        it("has no buttons column, picked up or not", () => {
+            const { container, rerender, props } = showHand([Card.dist25]);
+            expect(container.querySelector(".hand-actions")).toBeNull();
+            rerender(<Hand {...props} selected={new SomeOption(0)} />);
+            expect(container.querySelector(".hand-actions")).toBeNull();
+        });
+
+
+        it("puts What's this? right after the cards", () => {
+            const { container } = showHand([Card.dist25], { selected: new SomeOption(0) });
+            const help = screen.getByRole("button", { name: "What's this?" });
+            expect(help).toHaveClass("hand-help");
+            expect(container.querySelector(".cards")!.nextElementSibling).toBe(help);
+        });
+
+
+        it("can be reached with Tab", async () => {
+            const user = userEvent.setup();
+            showHand([Card.dist25, Card.flatTire], { selected: new SomeOption(0) });
+            await user.tab();
+            await user.tab();
+            await user.tab();
+            expect(screen.getByRole("button", { name: "What's this?" })).toHaveFocus();
         });
 
     });

@@ -881,11 +881,6 @@ button.pile {
     position: sticky;
     bottom: 0;
     z-index: 1;
-    /* The cards on the left, the buttons in a column of their own on the right. */
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    column-gap: var(--space-1);
-    align-items: center;
     margin-block-start: auto;
     padding: var(--space-2);
     padding-bottom: calc(var(--space-2) + env(safe-area-inset-bottom));
@@ -895,19 +890,7 @@ button.pile {
 }
 /* eslint-enable css/no-invalid-properties */
 
-/*
- * A 320px phone leaves 224px for the cards beside the buttons, and four cards
- * need 236px: the hand takes the table's side padding too, so seven cards
- * make two rows.
- */
-@container (max-width: 20rem) {
-    .hand {
-        margin-inline: calc(-1 * var(--space-2));
-    }
-}
-
 .hand-label {
-    grid-column: 1 / -1;
     margin-block-end: var(--space-2);
     color: var(--color-text-soft);
     font-size: 0.8rem;
@@ -1048,18 +1031,35 @@ button.pile {
     font-weight: 700;
 }
 
-/* Always there, even empty, so the cards do not move when a card is picked up. */
-.hand-actions {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-1);
-    min-inline-size: 2.75rem;
-    /* Room for both buttons, so a single row of cards does not grow on a pick. */
-    min-block-size: calc(2 * 2.75rem + var(--space-1));
+/*
+ * Clipped away like .visually-hidden until a keyboard focuses it, so it takes
+ * no room from the cards; the hand is sticky, so it is the containing block.
+ */
+.hand-help {
+    position: absolute;
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+    /* The global button minimums would keep it from shrinking. */
+    min-width: 0;
+    min-height: 0;
+    margin: -1px;
+    padding: 0;
+    clip-path: inset(50%);
 }
 
-.hand-actions .button {
-    padding-inline: 0;
+/* shortcut: overlaps the first row of cards while focused, shown only to keyboard users */
+.hand-help:focus {
+    inset-block-start: var(--space-1);
+    inset-inline-end: var(--space-1);
+    z-index: 2;
+    width: auto;
+    height: auto;
+    min-width: var(--target-size);
+    min-height: var(--target-size);
+    margin: 0;
+    padding: var(--space-1) var(--space-2);
+    clip-path: none;
 }
 
 /* A place the picked-up card can go: a dashed frame plus its button's words. */
