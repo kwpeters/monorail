@@ -53,7 +53,7 @@ interface MenuCheck {
     readonly text:    string;
     /** The banner's lines of text that reach under the button. */
     readonly overlap: ReadonlyArray<string>;
-    /** How far the banner reaches below the message box (negative: within). */
+    /** How far the banner reaches below the top bar (negative: within). */
     readonly spill:   number;
 }
 
@@ -111,6 +111,7 @@ async function watchTable(page: Page): Promise<void> {
     await page.evaluate(() => {
         const selectors: ReadonlyArray<readonly [string, string]> = [
             ["top-bar", ".top-bar"],
+            ["top-slot", ".top-slot"],
             ["draw-pile", "[data-anim-anchor='draw-pile']"],
             ["discard-pile", "[data-anim-anchor='discard-pile']"],
             ["team-0", "[data-anim-anchor='team-0']"],
@@ -135,7 +136,7 @@ async function watchTable(page: Page): Promise<void> {
         const menuCheck = (): MenuCheck => {
             const button = document.querySelector(".menu-button");
             const banner = document.querySelector(".hazard-banner");
-            const slot = document.querySelector(".top-slot");
+            const slot = document.querySelector(".top-message");
             if (button === null || banner === null || slot === null) {
                 return { hit: false, text: "", overlap: ["no menu button or banner"], spill: NaN };
             }
@@ -342,7 +343,7 @@ for (const [name, size] of sizes) {
         ).toBe(true);
         expect(opened.some(isAlert), "a banner showed the hazard alert").toBe(true);
         // The hand may grow: the card that answers the hazard gets a badge.
-        const table = ["top-bar", "draw-pile", "discard-pile", "team-0", "team-1"];
+        const table = ["top-bar", "top-slot", "draw-pile", "discard-pile", "team-0", "team-1"];
         for (const o of opened) {
             // Nothing moved, the top bar is as tall as ever, and the page is
             // at its top with the countdown on screen above the hand.
@@ -361,7 +362,7 @@ for (const [name, size] of sizes) {
             // one: a long refusal (5 lines at 320 px) can run past the room
             // the alert's 4 lines are given, so only the alert is held to it.
             if (isAlert(o)) {
-                expect(o.menu.spill, "the banner stays over the message box")
+                expect(o.menu.spill, "the banner stays over the top bar")
                 .toBeLessThanOrEqual(tolerance);
             }
         }

@@ -347,6 +347,32 @@ describe("GameScreen", () => {
         }
 
 
+        it("is the second row of the box under the top bar, not above the piles", () => {
+            show(playingScreen(viewForSeats(2)));
+            expect(line().closest(".top-slot")).toBe(bar().closest(".top-slot"));
+            const message = bar().closest(".top-message");
+            expect(message).not.toBeNull();
+            expect(message!.contains(line())).toBe(false);
+            expect(document.querySelector(".scoreboard")!.nextElementSibling)
+            .toHaveClass("piles");
+        });
+
+
+        it("is not shown for race over", () => {
+            const result = {
+                outcome: {
+                    kind:            "TripCompleted",
+                    team:            team(1),
+                    delayedAction:   false,
+                    extensionCaller: null,
+                },
+                scores: [],
+            } as const;
+            show(playingScreen(withPhase(viewForSeats(2), { kind: "RaceOver", result })));
+            expect(screen.queryByRole("status")).not.toBeInTheDocument();
+        });
+
+
         beforeEach(() => {
             vi.useFakeTimers();
             flights = [];

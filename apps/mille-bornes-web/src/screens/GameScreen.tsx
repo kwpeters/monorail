@@ -292,11 +292,6 @@ export function GameScreen(props: GameScreenProps): ReactElement {
                     />
                 ))}
             </div>
-            <LastMove
-                events={started.match((b) => b.events, () => [])}
-                view={started.match((b) => b.view, () => view)}
-                tone={message.tone}
-            />
             <Piles
                 drawPileCount={shown.drawPileCount}
                 discardTop={Option.fromNullable(drawStep ? view.discardTop : shown.discardTop)}
@@ -352,11 +347,21 @@ export function GameScreen(props: GameScreenProps): ReactElement {
             }}
         >
             <div className={hasMenu ? "top-slot has-menu" : "top-slot"}>
-                <TopBar text={message.text} tone={message.tone} />
-                <HazardBanner
-                    screen={screen}
-                    alert={override.match((o) => o.text, () => hazardAlertText(view))}
-                />
+                <div className={body === tableBody ? "top-message has-last-move" : "top-message"}>
+                    <TopBar text={message.text} tone={message.tone} />
+                    <HazardBanner
+                        screen={screen}
+                        alert={override.match((o) => o.text, () => hazardAlertText(view))}
+                    />
+                </div>
+                {/* The box's second row; race over and game over have none. */}
+                {body === tableBody ?
+                    <LastMove
+                        events={started.match((b) => b.events, () => [])}
+                        view={started.match((b) => b.view, () => view)}
+                        tone={message.tone}
+                    /> :
+                    null}
                 {hasMenu ?
                     <TableMenu
                         engine={engine}

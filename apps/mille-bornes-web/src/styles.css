@@ -529,16 +529,25 @@ svg {
     overflow-wrap: anywhere;
 }
 
-.top-bar.tone-green {
-    background: #1e7a34;
+/* The bar and the last move under it are one box, so they share the colors. */
+.top-bar.tone-green,
+.last-move.tone-green {
+    background-color: #1e7a34;
 }
 
-.top-bar.tone-red {
-    background: #b02a2a;
+.top-bar.tone-red,
+.last-move.tone-red {
+    background-color: #b02a2a;
 }
 
-.top-bar.tone-blue {
-    background: #1f5a99;
+.top-bar.tone-blue,
+.last-move.tone-blue {
+    background-color: #1f5a99;
+}
+
+/* With the last move under it, the bar's bottom corners are square. */
+.top-message.has-last-move .top-bar {
+    border-radius: 0.5rem 0.5rem 0 0;
 }
 
 .scoreboard {
@@ -677,19 +686,29 @@ svg {
     color: #6b5300;
 }
 
+/*
+ * The second row of the message box: the top bar's color under a dark band.
+ * White on the band measures 7.76:1 on green, 9.12:1 on red and 9.63:1 on
+ * blue.  Two lines are reserved, so a long name does not move the piles.
+ */
 .last-move {
-    /* Two lines, so a long name does not move the piles. */
-    min-block-size: calc(2 * 1.4 * 0.9rem + 2 * var(--space-2) + 2px);
-    padding: var(--space-2);
-    border: 1px solid #ffe066;
-    border-radius: 0.5rem;
-    background: #fff9db;
+    min-block-size: calc(2 * 1.4 * 0.9rem + 2 * var(--space-1));
+    padding: var(--space-1) var(--space-3);
+    border-radius: 0 0 0.5rem 0.5rem;
+    background-image: linear-gradient(rgb(0 0 0 / 22%), rgb(0 0 0 / 22%));
+    color: #ffffff;
     font-size: 0.9rem;
+    text-align: center;
     overflow-wrap: anywhere;
 }
 
-/* The top bar and, over it, the hazard banner. */
+/* The top bar and the last move under it: the message box. */
 .top-slot {
+    position: relative;
+}
+
+/* The top bar and, laid over it, the hazard banner (not over the last move). */
+.top-message {
     position: relative;
 }
 
