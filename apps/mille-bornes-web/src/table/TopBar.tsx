@@ -9,9 +9,14 @@ export interface TopBarProps {
 }
 
 
-// Green for the viewer's own turn, red for an alert, blue for the rest.  The
-// text is always there, so color is never the only signal.
-function toneClass(tone: TopBarTone): string {
+/**
+ * Gets the class that colors a message box row: green for the viewer's own
+ * turn, red for an alert, blue for the rest.  The text is always there, so
+ * color is never the only signal.
+ * @param tone - The message's tone
+ * @returns The tone's class name
+ */
+export function toneClass(tone: TopBarTone): string {
     switch (tone) {
         case "MyTurn":
             return "tone-green";

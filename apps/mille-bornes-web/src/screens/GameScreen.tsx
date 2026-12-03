@@ -295,6 +295,7 @@ export function GameScreen(props: GameScreenProps): ReactElement {
             <LastMove
                 events={started.match((b) => b.events, () => [])}
                 view={started.match((b) => b.view, () => view)}
+                tone={message.tone}
             />
             <Piles
                 drawPileCount={shown.drawPileCount}
