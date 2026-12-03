@@ -12,7 +12,6 @@ function showHand(cards: ReadonlyArray<Card>, extras: Partial<HandProps> = {}) {
         selected: NoneOption.get(),
         playable: () => true,
         counter:  () => false,
-        onPlay:   NoneOption.get(),
         onTap:    vi.fn(),
         hidden:   new Set(),
         ...extras,
@@ -134,54 +133,13 @@ describe("Hand", () => {
     });
 
 
-    describe("the buttons column", () => {
-
-        it("is there, empty, while no card is picked up", () => {
-            const { container } = showHand([Card.dist25]);
-            const column = container.querySelector(".hand-actions");
-            expect(column).toBeInTheDocument();
-            expect(column).toBeEmptyDOMElement();
-        });
-
-
-        it("holds Play, then What's this?, once a card is picked up", () => {
-            const { container } = showHand([Card.dist25], {
-                selected: new SomeOption(0),
-                onPlay:   new SomeOption(vi.fn()),
-            });
-            const column = container.querySelector<HTMLElement>(".hand-actions")!;
-            expect(within(column).getAllByRole("button").map((b) => b.textContent))
-            .toEqual(["Play", "❓What's this?"]);
-            expect(container.querySelector(".cards")!.nextElementSibling).toBe(column);
-        });
-
-    });
-
-
-    describe("the Play button", () => {
-
-        it("is there only when the selected card has a play that needs no target", () => {
-            const onPlay = vi.fn();
-            const { rerender, props } = showHand([Card.dist25]);
-            expect(screen.queryByRole("button", { name: "Play" })).not.toBeInTheDocument();
-            rerender(
-                <Hand {...props} selected={new SomeOption(0)} onPlay={new SomeOption(onPlay)} />
-            );
-            fireEvent.click(screen.getByRole("button", { name: "Play" }));
-            expect(onPlay).toHaveBeenCalledOnce();
-        });
-
-    });
-
-
     describe("the What's this? button", () => {
 
-        it("is there only while a card is picked up, with or without Play", () => {
+        it("is there only while a card is picked up", () => {
             const { rerender, props } = showHand([Card.dist25, Card.flatTire]);
             expect(screen.queryByRole("button", { name: "What's this?" })).not.toBeInTheDocument();
             rerender(<Hand {...props} selected={new SomeOption(1)} />);
             expect(screen.getByRole("button", { name: "What's this?" })).toBeInTheDocument();
-            expect(screen.queryByRole("button", { name: "Play" })).not.toBeInTheDocument();
         });
 
 
@@ -193,16 +151,13 @@ describe("Hand", () => {
         });
 
 
-        it("explains the picked-up card without playing or tapping it", () => {
-            const onPlay = vi.fn();
+        it("explains the picked-up card without tapping it", () => {
             const { props } = showHand([Card.dist25, Card.flatTire], {
                 selected: new SomeOption(1),
-                onPlay:   new SomeOption(onPlay)
             });
             fireEvent.click(screen.getByRole("button", { name: "What's this?" }));
             const help = screen.getByRole("dialog", { name: "Flat Tire" });
             expect(help).toHaveTextContent(cardFace(Card.flatTire).blurb);
-            expect(onPlay).not.toHaveBeenCalled();
             expect(props.onTap).not.toHaveBeenCalled();
         });
 

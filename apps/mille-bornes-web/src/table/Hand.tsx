@@ -16,8 +16,6 @@ export interface HandProps {
     playable: (card: Card) => boolean;
     /** Whether a card answers the hazard in flight; it glows. */
     counter:  (card: Card) => boolean;
-    /** Plays the picked-up card, when its play needs no target. */
-    onPlay:   Option<() => void>;
     /** A card was tapped (not long-pressed). */
     onTap:    (card: Card, index: number) => void;
     /**
@@ -122,18 +120,17 @@ interface Help {
 
 /**
  * The viewer's cards, in hand order, as toggle buttons: tapping one reports
- * it, a long press explains it, and the picked-up card can show a Play
- * button and always shows a "What's this?" button (a question mark) that
- * explains it too (the way in for a keyboard, and for anyone who does not
- * know the long press).  The cards wrap on narrow screens, so nothing is
- * clipped; the buttons are a column beside them that is there even when
- * empty, so the cards stay put when a card is picked up.  A card still
+ * it, a long press explains it, and the picked-up card shows a "What's this?"
+ * button (a question mark) that explains it too (the way in for a keyboard,
+ * and for anyone who does not know the long press).  Playing is done on the
+ * table: a lane or the discard pile.  The cards wrap on narrow screens, so
+ * nothing is clipped.  A card still
  * flying in (`hidden`) has its place, but shows only once it lands.
  * @param props - The cards, their state and the handlers
  * @returns The hand
  */
 export function Hand(props: HandProps): ReactElement {
-    const { cards, selected, playable, counter, onPlay, onTap, hidden } = props;
+    const { cards, selected, playable, counter, onTap, hidden } = props;
     const labelId = useId();
     const [help, setHelp] = useState<Option<Help>>(NoneOption.get());
     const longPressed = useRef(false);
@@ -174,24 +171,17 @@ export function Hand(props: HandProps): ReactElement {
             {/* Always there, so the cards stay put when a card is picked up. */}
             <div className="hand-actions">
                 {picked.isSome ?
-                    <>
-                        {onPlay.isSome ?
-                            <button type="button" className="button primary" onClick={onPlay.value}>
-                                Play
-                            </button> :
-                            null}
-                        <button
-                            type="button"
-                            className="button"
-                            onClick={(e) => {
-                                const button = e.currentTarget;
-                                setHelp(new SomeOption({ card: picked.value, button }));
-                            }}
-                        >
-                            <span aria-hidden="true">❓</span>
-                            <span className="visually-hidden">What's this?</span>
-                        </button>
-                    </> :
+                    <button
+                        type="button"
+                        className="button"
+                        onClick={(e) => {
+                            const button = e.currentTarget;
+                            setHelp(new SomeOption({ card: picked.value, button }));
+                        }}
+                    >
+                        <span aria-hidden="true">❓</span>
+                        <span className="visually-hidden">What's this?</span>
+                    </button> :
                     null}
             </div>
             {help.isSome ? <CardHelp card={help.value.card} onClose={closeHelp} /> : null}

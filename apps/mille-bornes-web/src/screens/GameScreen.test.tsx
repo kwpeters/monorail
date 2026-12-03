@@ -80,6 +80,15 @@ function lane(n: number): HTMLElement {
 }
 
 
+const laneButtonName = /^Play on Team \d$/u;
+
+
+// The one lane a picked-up card with no target is played on: the viewer's own.
+function playButton(): HTMLElement {
+    return screen.getByRole("button", { name: laneButtonName });
+}
+
+
 function cardsInDom(): string[] {
     return [...document.querySelectorAll("[data-card]")].map((c) => c.getAttribute("data-card")!);
 }
@@ -428,7 +437,7 @@ describe("GameScreen", () => {
                 return this.matches(".hand .card-button .card") ? tapped : new DOMRect();
             });
             fireEvent.click(card("50 miles"));
-            fireEvent.click(screen.getByRole("button", { name: "Play" }));
+            fireEvent.click(playButton());
             // The server's answer: the play, the next turn and its draw.
             again(playingScreen(drove.view, { events: drove.events }), [first]);
             await act(() => vi.advanceTimersByTimeAsync(0));
@@ -504,7 +513,7 @@ describe("GameScreen", () => {
                 expect(bar()).toHaveTextContent("Your turn: play or discard a card");
                 expect(card("25 miles")).not.toHaveAttribute("aria-disabled");
                 fireEvent.click(card("25 miles"));
-                fireEvent.click(screen.getByRole("button", { name: "Play" }));
+                fireEvent.click(playButton());
                 await act(() => vi.advanceTimersByTimeAsync(0));
                 expect(fake.procs.play)
                 .toHaveBeenCalledExactlyOnceWith({ type: "Drive", card: "25" });
@@ -575,7 +584,7 @@ describe("GameScreen", () => {
                 expect(screen.getByRole("region", { name: "Flat Tire!" })).toBeInTheDocument();
                 expect(bar()).toHaveClass("tone-red");
                 fireEvent.click(card("Puncture Proof Blocks it!"));
-                fireEvent.click(screen.getByRole("button", { name: "Play" }));
+                fireEvent.click(playButton());
                 expect(fake.procs.play)
                 .toHaveBeenCalledExactlyOnceWith({ type: "CoupFourre", card: "Puncture Proof" });
                 await act(() => vi.advanceTimersByTimeAsync(450));
@@ -756,7 +765,7 @@ describe("GameScreen", () => {
             expect(bar()).toHaveTextContent(describeRejection({ reason: "MustDrawFirst" }));
             expect(pressedCards()).toHaveLength(0);
             expect(screen.queryByRole("button", { name: "Discard" })).not.toBeInTheDocument();
-            expect(screen.queryByRole("button", { name: "Play" })).not.toBeInTheDocument();
+            expect(screen.queryByRole("button", { name: laneButtonName })).not.toBeInTheDocument();
             expect(fake.procs.play).not.toHaveBeenCalled();
         });
 
@@ -881,7 +890,7 @@ describe("GameScreen", () => {
             const { fake } = show(ann());
             await user.click(card("50 miles"));
             expect(card("50 miles")).toHaveAttribute("aria-pressed", "true");
-            await user.click(screen.getByRole("button", { name: "Play" }));
+            await user.click(playButton());
             expect(fake.procs.play).toHaveBeenCalledExactlyOnceWith({ type: "Drive", card: "50" });
             expect(pressedCards()).toHaveLength(0);
         });
@@ -891,7 +900,7 @@ describe("GameScreen", () => {
             const user = userEvent.setup();
             const { fake } = show(ann());
             await user.click(card("50 miles"));
-            const play = screen.getByRole("button", { name: "Play" });
+            const play = playButton();
             await act(async () => {
                 play.click();
                 play.click();
@@ -907,11 +916,30 @@ describe("GameScreen", () => {
             await user.click(card("Stop"));
             expect(within(lane(0)).queryByRole("button")).not.toBeInTheDocument();
             expect(screen.getByRole("button", { name: "Discard" })).toBeInTheDocument();
-            expect(screen.queryByRole("button", { name: "Play" })).not.toBeInTheDocument();
             await user.click(within(lane(1)).getByRole("button", { name: "Play on Team 2" }));
             expect(fake.procs.play).toHaveBeenCalledExactlyOnceWith(
                 { type: "Attack", card: "Stop", targetTeam: 1 }
             );
+        });
+
+
+        it("offers a card with no target on the viewer's own lane only", async () => {
+            const user = userEvent.setup();
+            show(ann());
+            await user.click(card("50 miles"));
+            expect(within(lane(0)).getByRole("button", { name: "Play on Team 1" }))
+            .toBeInTheDocument();
+            expect(within(lane(1)).queryByRole("button")).not.toBeInTheDocument();
+            expect(screen.queryByRole("button", { name: "Play" })).not.toBeInTheDocument();
+        });
+
+
+        it("offers no lane for a card with no play, only Discard", async () => {
+            const user = userEvent.setup();
+            show(ann());
+            await user.click(card("Roll"));
+            expect(screen.queryByRole("button", { name: laneButtonName })).not.toBeInTheDocument();
+            expect(screen.getByRole("button", { name: "Discard" })).toBeInTheDocument();
         });
 
 
@@ -930,7 +958,7 @@ describe("GameScreen", () => {
             fake.procs.play.mockResolvedValueOnce(failWire("The server says no."));
             show(ann(), fake);
             await user.click(card("50 miles"));
-            await user.click(screen.getByRole("button", { name: "Play" }));
+            await user.click(playButton());
             await waitFor(() => expect(bar()).toHaveTextContent("The server says no."));
             expect(pressedCards()).toHaveLength(0);
             await user.click(card("25 miles"));
@@ -1010,7 +1038,7 @@ describe("GameScreen", () => {
             );
             expect(fake.procs.play).not.toHaveBeenCalled();
             // It can still be thrown away.
-            expect(screen.queryByRole("button", { name: "Play" })).not.toBeInTheDocument();
+            expect(screen.queryByRole("button", { name: laneButtonName })).not.toBeInTheDocument();
             expect(screen.getByRole("button", { name: "Discard" })).toBeInTheDocument();
         });
 
@@ -1065,7 +1093,7 @@ describe("GameScreen", () => {
             fake.procs.play.mockReturnValueOnce(neverSettles());
             show(ann(), fake);
             await user.click(card("50 miles"));
-            await user.click(screen.getByRole("button", { name: "Play" }));
+            await user.click(playButton());
             await user.click(card("25 miles"));
             expect(pressedCards()).toHaveLength(0);
             expect(screen.queryByRole("button", { name: "Discard" })).not.toBeInTheDocument();
@@ -1085,7 +1113,7 @@ describe("GameScreen", () => {
             await tabTo(card("100 miles"));
             await user.keyboard(" ");
             expect(card("100 miles")).toHaveAttribute("aria-pressed", "true");
-            await tabTo(screen.getByRole("button", { name: "Play" }));
+            await tabTo(playButton());
             await user.keyboard("{Enter}");
             expect(fake.procs.play).toHaveBeenCalledExactlyOnceWith({ type: "Drive", card: "100" });
         });
@@ -1163,7 +1191,7 @@ describe("GameScreen", () => {
             expect(within(banner()).getByRole("timer")).toHaveTextContent("4 seconds left");
             expect(card("Puncture Proof Blocks it!")).toHaveClass("counter");
             fireEvent.click(card("Puncture Proof Blocks it!"));
-            fireEvent.click(screen.getByRole("button", { name: "Play" }));
+            fireEvent.click(playButton());
             expect(fake.procs.play)
             .toHaveBeenCalledExactlyOnceWith({ type: "CoupFourre", card: "Puncture Proof" });
         });

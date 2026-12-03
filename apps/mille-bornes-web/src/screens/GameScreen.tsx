@@ -240,9 +240,6 @@ export function GameScreen(props: GameScreenProps): ReactElement {
     const picked: Option<Targets> = selection.kind === "Card" ?
         new SomeOption(targetsFor(view, selection.card).targets) :
         NoneOption.get();
-    const play = picked.bind((t) => t.kind === "Immediate" ?
-        new SomeOption(sender(t.command)) :
-        NoneOption.get());
     const discard = picked.bind((t) => t.discard.mapSome(sender));
     // The draw step's piles follow the live view: the viewer can draw as soon
     // as it says so, whatever the table is still showing.
@@ -252,7 +249,13 @@ export function GameScreen(props: GameScreenProps): ReactElement {
             new SomeOption(sender({ type })) :
             NoneOption.get();
     };
+    // An attack lands on the teams it can hit; every other play on the viewer's own.
     const laneTarget = (team: TeamIndex): Option<() => void> => picked.bind((t) => {
+        if (t.kind === "Immediate") {
+            return team === view.me.team ?
+                new SomeOption(sender(t.command)) :
+                NoneOption.get();
+        }
         const found = t.kind === "Choose" ? t.teams.find((c) => c.team === team) : undefined;
         return Option.fromNullable(found).mapSome((c) => sender(c.command));
     });
@@ -295,7 +298,6 @@ export function GameScreen(props: GameScreenProps): ReactElement {
                     const { targets } = targetsFor(view, card);
                     return targets.kind === "Immediate" && targets.command.type === "CoupFourre";
                 }}
-                onPlay={play}
                 onTap={tapCard}
                 hidden={flyingIn}
             />
