@@ -1045,6 +1045,7 @@ button.pile {
     min-height: 0;
     margin: -1px;
     padding: 0;
+    border: 0;
     clip-path: inset(50%);
 }
 
@@ -1059,6 +1060,7 @@ button.pile {
     min-height: var(--target-size);
     margin: 0;
     padding: var(--space-1) var(--space-2);
+    border: 2px solid var(--color-border);
     clip-path: none;
 }
 

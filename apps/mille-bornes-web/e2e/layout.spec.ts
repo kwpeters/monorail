@@ -3,7 +3,7 @@ import {
     createGame, enterName, fillWithRobots, hand, joinGame, playToGameOver, startGame, untilMyTurn
 } from "./support/game.js";
 import { expect, test } from "./support/fixtures.js";
-import { smallPhone } from "./support/phones.js";
+import { phone, smallPhone } from "./support/phones.js";
 
 
 /** The smallest touch target, in CSS pixels. */
@@ -99,7 +99,7 @@ interface TargetCheck {
      * False when there was nothing to check: the card was already put back
      * by the time the page was read (a new screen from the server drops a
      * pick; see `useSelection`), or it is the counter picked up in a hazard
-     * window, which has Play and no Discard.
+     * window, which has a lane to play on and no Discard.
      */
     readonly checked:  boolean;
 }
@@ -107,8 +107,8 @@ interface TargetCheck {
 
 /**
  * Checks that the Discard button is on screen, on top at its centre and at
- * least 44 x 44, and that every lane button with its centre on screen is on
- * top too.  One read of the page decides whether a card is still picked up
+ * least 44 x 44, and that every lane button (the whole lane) has a part on
+ * screen above the hand, at least 24 px high, that is on top at its centre.  One read of the page decides whether a card is still picked up
  * and checks it: the pick can be dropped between the caller seeing it and
  * this read (the robots' moves bring new screens, more often when the machine
  * is busy), and then the buttons are rightly gone; and a hazard window against
@@ -132,7 +132,7 @@ async function checkTargets(page: Page): Promise<TargetCheck> {
         if (discard === null) {
             // A hazard window against the player's team (the hazard banner)
             // allows no discard: the card picked up there is the counter,
-            // with Play in the hand and nothing to check.  The window can
+            // played on the own lane, with nothing to check here.  The window can
             // open between the harness seeing it is the player's turn and
             // the pick; its length makes that likely only on a busy machine.
             if (document.querySelector(".hazard-banner") !== null) {
@@ -153,16 +153,21 @@ async function checkTargets(page: Page): Promise<TargetCheck> {
                 problems.push(`Discard is ${r.width.toString()} x ${r.height.toString()}`);
             }
         }
+        const handTop = document.querySelector(".hand")?.getBoundingClientRect().top ?? NaN;
         for (const lane of document.querySelectorAll(".lane-target")) {
+            // A lane is the whole of its row: part of it may be scrolled off the
+            // top, or be under the hand, and it still takes a tap in what shows.
             const r = lane.getBoundingClientRect();
-            // Scrolling Discard clear can push the top lane up out of view; a
-            // lane with its centre on screen must be on top, not under the hand.
-            const middle = r.top + r.height / 2;
-            if (middle > 0 && middle < window.innerHeight) {
-                lanes++;
-                if (!onTop(lane)) {
-                    problems.push(`${lane.textContent} is covered at ${r.top.toString()}`);
-                }
+            const top = Math.max(r.top, 0);
+            const bottom = Math.min(r.bottom, handTop);
+            lanes++;
+            if (bottom - top < 24) {
+                problems.push(`${lane.textContent} has ${(bottom - top).toString()} px in view`);
+                continue;
+            }
+            const hit = document.elementFromPoint(r.left + r.width * 0.75, (top + bottom) / 2);
+            if (hit === null || !lane.contains(hit)) {
+                problems.push(`${lane.textContent} is covered at ${r.top.toString()}`);
             }
         }
         return { problems, lanes, checked: true };
@@ -223,4 +228,40 @@ test("at 320 x 568 a picked-up card's Discard and lane buttons are never under t
     });
     expect(picks, "cards were picked up").toBeGreaterThan(5);
     expect(problems, "no target under the hand").toEqual([]);
+});
+
+
+test("the What's this? button takes no room until a keyboard focuses it", async ({
+    openPhone
+}) => {
+    const ann = await openPhone(phone);
+    await enterName(ann, "Ann");
+    await createGame(ann);
+    await fillWithRobots(ann, 3);
+    await startGame(ann);
+    await untilMyTurn(ann);
+
+    const first = hand(ann).locator("button.card-button").first();
+    await first.tap({ force: true });
+    await expect(first).toHaveAttribute("aria-pressed", "true");
+
+    const help = hand(ann).getByRole("button", { name: "What's this?" });
+    const sizeOf = async (): Promise<{ width: number; height: number }> => help.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        return { width: r.width, height: r.height };
+    });
+    const hidden = await sizeOf();
+    expect(hidden.width).toBeLessThanOrEqual(1);
+    expect(hidden.height).toBeLessThanOrEqual(1);
+
+    await help.focus();
+    const shown = await sizeOf();
+    expect(shown.width).toBeGreaterThanOrEqual(24);
+    expect(shown.height).toBeGreaterThanOrEqual(24);
+    const inside = await help.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        const h = el.closest(".hand")!.getBoundingClientRect();
+        return r.top >= h.top && r.bottom <= h.bottom && r.left >= h.left && r.right <= h.right;
+    });
+    expect(inside, "the focused help button is inside the hand").toBe(true);
 });

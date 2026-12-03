@@ -41,7 +41,10 @@ until the game starts
 - With both off the game is classic: no reshuffle, and a turn starts with a draw.
   The lobby marks such a game **Classic**.
 
-At the table a player taps a card, then where it goes.
+At the table a player taps a card, then where it goes:
+the lane it lands on (the player's own for most cards,
+an opponent's for an attack; the whole lane is the target)
+or the discard pile.
 When a game allows drawing from the discard pile,
 the turn starts with a tap on a pile
 (the draw step):
@@ -54,9 +57,9 @@ the **Menu** button at the right of the message box on top
 opens Mute sounds
 and, for the organizer, End game.
 A long press on a card explains it,
-and so does the ❓ button (named **What's this?**)
-under Play, beside the cards, once a card is picked up
-(the way in from a keyboard, too).
+and so does the ❓ button (named **What's this?**),
+which is there once a card is picked up
+but shows only when a keyboard focuses it.
 
 ## Development
 

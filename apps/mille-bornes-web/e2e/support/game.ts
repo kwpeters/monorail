@@ -200,9 +200,29 @@ export type OnPicked = (page: Page) => Promise<void>;
 
 
 /**
+ * Taps a lane's button on the right of the lane, away from its label (a
+ * thumb's side of the screen) and in the part of it above the hand, which
+ * stays at the bottom of a short screen over the rest of the table.
+ * @param page - A phone with a card picked up
+ * @param lane - A lane's button
+ * @returns Once the lane has been tapped
+ */
+async function tapLane(page: Page, lane: Locator): Promise<void> {
+    const box = await lane.boundingBox();
+    const handTop = await hand(page).evaluate((el) => el.getBoundingClientRect().top);
+    if (box === null || Math.min(box.y + box.height, handTop) <= Math.max(box.y, 0)) {
+        await lane.tap({ timeout: 2000 });
+        return;
+    }
+    const middle = (Math.max(box.y, 0) + Math.min(box.y + box.height, handTop)) / 2;
+    await lane.tap({ position: { x: box.width * 0.75, y: middle - box.y }, timeout: 2000 });
+}
+
+
+/**
  * Takes one turn through the visible UI: the first card that is not dimmed,
- * then its Play or lane button, else Discard; with every card dimmed, the
- * first card is discarded.
+ * then a lane to play it on (its own lane, or one it can attack), else
+ * Discard; with every card dimmed, the first card is discarded.
  * @param page - A phone whose top bar says it is its turn
  * @param onPicked - Called once the card is picked up
  * @returns Once the play has been sent
@@ -223,12 +243,13 @@ async function takeTurn(page: Page, onPicked: OnPicked): Promise<void> {
     await expect(card).toHaveAttribute("aria-pressed", "true", { timeout: 2000 });
     await onPicked(page);
 
-    const play = hand(page).getByRole("button", { name: "Play", exact: true });
     const lanes = page.getByRole("button", { name: /^Play on Team \d$/u });
-    const discard = page.getByRole("button", { name: "Discard", exact: true });
-    const target = !discardOnly && await play.isVisible() ? play :
-        !discardOnly && await lanes.count() > 0 ? lanes.first() : discard;
-    await target.tap({ timeout: 2000 });
+    if (!discardOnly && await lanes.count() > 0) {
+        await tapLane(page, lanes.first());
+    }
+    else {
+        await page.getByRole("button", { name: "Discard", exact: true }).tap({ timeout: 2000 });
+    }
 
     // The next screen moves the turn on, or changes the hand (a safety gives
     // another turn).  Until it comes, the old screen must not be played.
