@@ -17,7 +17,6 @@ Everything below is for the rehearsal with real phones and for later polish.
 - Listen to the synthesized sounds and say which are not funny enough.
   The recipes live in `apps/mille-bornes-web/src/sound/soundPack.mts`; any one can be replaced by a recorded clip later.
 - Start the server and open it from a phone: `npm run build`, then `npm start -w @repo/mille-bornes-game-server`, then scan the QR code on `http://localhost:3000/host`.
-- Delete the three old projects (`packages/mille-bornes-shared`, `packages/mille-bornes-engine`, `apps/mille-bornes-server`) once nothing depends on them, and update the root README if it mentions them.
 
 ## Small follow-ups from the last review (all minor)
 
