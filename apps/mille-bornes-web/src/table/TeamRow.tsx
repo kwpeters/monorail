@@ -17,7 +17,7 @@ export interface TeamRowProps {
     robots:     Option<ReadonlyArray<PlayerId>>;
     /** Which seats are connected; known only on the organizer's screen. */
     connected:  Option<ReadonlyArray<PlayerId>>;
-    /** Plays the picked-up attack on this team, when it can land here. */
+    /** Plays the picked-up card on this team, when it can land here. */
     onPlayHere: Option<() => void>;
 }
 
@@ -68,7 +68,8 @@ function statusChips(zone: DrivingZone): ReadonlyArray<StatusChip> {
  * One team's lane: its name, miles and progress, its players (the one on
  * turn marked with a dot and a green frame), and its status in words.  On the
  * organizer's screen, robots and disconnected players are marked too.  While
- * an attack that can land here is picked up, the lane has a Play button.
+ * a card that can land here is picked up, the whole lane is a button, with a
+ * "Play on" label on it.
  * @param props - The view, the team, what is known about the seats and the
  * play on this lane
  * @returns The lane
@@ -147,12 +148,10 @@ export function TeamRow(props: TeamRowProps): ReactElement {
                     ))}
                 </ul>
                 {onPlayHere.isSome ?
-                    <button
-                        type="button"
-                        className="button primary lane-target"
-                        onClick={onPlayHere.value}
-                    >
-                        {`Play on ${teamLabel(team.index)}`}
+                    <button type="button" className="lane-target" onClick={onPlayHere.value}>
+                        <span className="lane-target-label">
+                            {`Play on ${teamLabel(team.index)}`}
+                        </span>
                     </button> :
                     null}
             </div>

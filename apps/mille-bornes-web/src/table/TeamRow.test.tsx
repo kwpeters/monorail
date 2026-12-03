@@ -221,6 +221,27 @@ describe("TeamRow", () => {
         });
 
 
+        it("has one button, named Play on <team>, whose label is its only text", () => {
+            setup(viewForSeats(3), 1, { onPlayHere: new SomeOption(vi.fn()) });
+            const button = screen.getByRole("button", { name: "Play on Team 2" });
+            expect(button).toHaveClass("lane-target");
+            expect(button).toHaveTextContent(/^Play on Team 2$/u);
+            expect(button.querySelector(".lane-target-label")).not.toBeNull();
+        });
+
+
+        it("sends nothing for a press that has not been released", () => {
+            const onPlayHere = vi.fn();
+            setup(viewForSeats(3), 1, { onPlayHere: new SomeOption(onPlayHere) });
+            const button = screen.getByRole("button", { name: "Play on Team 2" });
+            fireEvent.pointerDown(button, { clientX: 10, clientY: 10 });
+            fireEvent.pointerMove(button, { clientX: 10, clientY: 60 });
+            expect(onPlayHere).not.toHaveBeenCalled();
+            fireEvent.click(button);
+            expect(onPlayHere).toHaveBeenCalledOnce();
+        });
+
+
         it("has no button otherwise", () => {
             const { container } = setup(viewForSeats(3), 1);
             expect(container.firstElementChild).not.toHaveClass("targeted");
