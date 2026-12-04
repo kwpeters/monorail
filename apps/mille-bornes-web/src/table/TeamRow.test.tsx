@@ -45,10 +45,26 @@ describe("TeamRow", () => {
         });
 
 
-        it("marks the viewer's own pill with (you), and no other", () => {
+        it("shows just the number, and reads it out as Team N", () => {
+            setup(viewForSeats(4), 1);
+            const heading = screen.getByRole("heading", { level: 2, name: "Team 2" });
+            expect(within(heading).getByText("Team")).toHaveClass("visually-hidden");
+            expect(heading.lastChild?.textContent).toBe("2");
+        });
+
+
+        it("has the players on the same row as the number", () => {
             setup(viewForSeats(4, { viewer: 1 }), 0);
-            expect(screen.getAllByText("(you)")).toHaveLength(1);
-            expect(screen.getByText("(you)").closest("li")).toHaveTextContent("Cy");
+            const head = screen.getByRole("heading", { level: 2 }).parentElement!;
+            expect(head).toHaveClass("team-head");
+            expect(within(head).getByRole("list", { name: "Players" })).toBeInTheDocument();
+        });
+
+
+        it("does not mark the viewer's own pill", () => {
+            setup(viewForSeats(4, { viewer: 1 }), 0);
+            expect(screen.queryByText("(you)")).not.toBeInTheDocument();
+            expect(screen.getByText("Cy")).toBeInTheDocument();
         });
 
 

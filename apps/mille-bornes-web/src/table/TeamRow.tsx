@@ -65,8 +65,9 @@ function statusChips(zone: DrivingZone): ReadonlyArray<StatusChip> {
 
 
 /**
- * One team's lane: its name, miles and progress, its players (the one on
- * turn marked with a dot and a green frame), and its status in words.  On the
+ * One team's lane: its number and players on one row (the one on turn marked
+ * with a dot and a green frame), its miles and progress, and its status in
+ * words.  On the
  * organizer's screen, robots and disconnected players are marked too.  While
  * a card that can land here is picked up, the whole lane is a button, with a
  * "Play on" label on it.
@@ -97,9 +98,43 @@ export function TeamRow(props: TeamRowProps): ReactElement {
                 <span className="miles-of">{`of ${tripText}`}</span>
             </div>
             <div className="team-body">
-                <h2 id={titleId} className="team-name truncate">
-                    {teamLabel(team.index)}
-                </h2>
+                <div className="team-head">
+                    <h2 id={titleId} className="team-name">
+                        <span className="visually-hidden">Team</span>
+                        {" "}
+                        {team.index + 1}
+                    </h2>
+                    <ul className="players" aria-label="Players">
+                        {members.map((seat) => {
+                            const isOnTurn = onTurn.isSome && onTurn.value === seat.id;
+                            return (
+                                <li
+                                    key={seat.id}
+                                    className={isOnTurn ? "player on-turn" : "player"}
+                                    aria-current={isOnTurn ? "true" : undefined}
+                                    data-anim-anchor={`seat-${seat.id}`}
+                                >
+                                    {isOnTurn ?
+                                        <span className="turn-dot" aria-hidden="true">{"●"}</span> :
+                                        null}
+                                    <span className="truncate">{seat.name}</span>
+                                    {robots.isSome && robots.value.includes(seat.id) ?
+                                        <span className="robot">
+                                            <span aria-hidden="true">{"\u{1F916}"}</span>
+                                            <span className="visually-hidden">Robot</span>
+                                        </span> :
+                                        null}
+                                    {connected.isSome && !connected.value.includes(seat.id) ?
+                                        <span className="offline">
+                                            <span aria-hidden="true">{"⚠ "}</span>
+                                            disconnected
+                                        </span> :
+                                        null}
+                                </li>
+                            );
+                        })}
+                    </ul>
+                </div>
                 <div
                     className="bar"
                     role="progressbar"
@@ -111,37 +146,6 @@ export function TeamRow(props: TeamRowProps): ReactElement {
                 >
                     <i style={{ transform: `scaleX(${Math.min(1, miles / trip)})` }} />
                 </div>
-                <ul className="players" aria-label="Players">
-                    {members.map((seat) => {
-                        const isOnTurn = onTurn.isSome && onTurn.value === seat.id;
-                        return (
-                            <li
-                                key={seat.id}
-                                className={isOnTurn ? "player on-turn" : "player"}
-                                aria-current={isOnTurn ? "true" : undefined}
-                                data-anim-anchor={`seat-${seat.id}`}
-                            >
-                                {isOnTurn ?
-                                    <span className="turn-dot" aria-hidden="true">{"●"}</span> :
-                                    null}
-                                <span className="truncate">{seat.name}</span>
-                                {seat.isMe ? <span className="you">(you)</span> : null}
-                                {robots.isSome && robots.value.includes(seat.id) ?
-                                    <span className="robot">
-                                        <span aria-hidden="true">{"\u{1F916}"}</span>
-                                        <span className="visually-hidden">Robot</span>
-                                    </span> :
-                                    null}
-                                {connected.isSome && !connected.value.includes(seat.id) ?
-                                    <span className="offline">
-                                        <span aria-hidden="true">{"⚠ "}</span>
-                                        disconnected
-                                    </span> :
-                                    null}
-                            </li>
-                        );
-                    })}
-                </ul>
                 <ul className="statuses" aria-label="Status">
                     {statusChips(team.zone).map((chip) => (
                         <li key={chip.text} className={`status ${chip.tone}`}>{chip.text}</li>

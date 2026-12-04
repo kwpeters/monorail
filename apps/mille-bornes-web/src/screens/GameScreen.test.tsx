@@ -270,11 +270,12 @@ describe("GameScreen", () => {
         });
 
 
-        it("truncates the team titles, which hold the names", () => {
+        it("truncates the names in the pills", () => {
             show(playingScreen(view));
-            for (const heading of screen.getAllByRole("heading", { level: 2 })
-            .filter((h) => h.textContent.startsWith("Team"))) {
-                expect(heading).toHaveClass("truncate");
+            const pills = [...document.querySelectorAll(".player")];
+            expect(pills.length).toBeGreaterThan(0);
+            for (const pill of pills) {
+                expect(pill.querySelector(".truncate")).not.toBeNull();
             }
         });
 
