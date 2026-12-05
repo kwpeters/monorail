@@ -447,48 +447,49 @@ describe("App", () => {
 
     describe("sound", () => {
 
-        const muteButton = (): HTMLElement => within(screen.getByRole("banner"))
-        .getByRole("button", { name: /mute sounds$/iu });
+        const soundButton = (): HTMLElement => within(screen.getByRole("banner"))
+        .getByRole("button", { name: /^Sound:/u });
 
 
-        it("puts the mute button in the header of every screen but the table", () => {
+        it("puts the sound button in the header of every screen but the table", () => {
             const over = finishedGame(2, { seed: 4, length: "Quick", names: ["Ann", "Bob"] });
             const { current, view } = setup(ann);
             act(() => current().set({ screen: new SomeOption(lobby()), status: "Live" }));
-            expect(muteButton()).toBeInTheDocument();
+            expect(soundButton()).toBeInTheDocument();
             act(() => current().set({ screen: new SomeOption(waiting(0)), status: "Live" }));
-            expect(muteButton()).toBeInTheDocument();
+            expect(soundButton()).toBeInTheDocument();
             act(() => current().set({
                 screen: new SomeOption(screenOf(over.gameOver, "Ann")),
                 status: "Live"
             }));
-            expect(muteButton()).toBeInTheDocument();
+            expect(soundButton()).toBeInTheDocument();
             view.unmount();
             setup();
-            expect(muteButton()).toBeInTheDocument();
+            expect(soundButton()).toBeInTheDocument();
         });
 
 
-        it("has no header at the table: the mute switch is in the top bar's menu", async () => {
+        it("has no header at the table: the sound radios are in the top bar's menu", async () => {
             const { current, user } = setup(ann);
             act(() => current().set({ screen: new SomeOption(playing), status: "Live" }));
             expect(screen.queryByRole("banner")).not.toBeInTheDocument();
-            expect(screen.queryByRole("button", { name: /mute sounds$/iu })).toBeNull();
+            expect(screen.queryByRole("button", { name: /^Sound:/u })).toBeNull();
             expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
             await user.click(screen.getByRole("button", { name: "Menu" }));
-            expect(screen.getByRole("menuitem", { name: "Mute sounds" })).toBeInTheDocument();
+            expect(screen.getByRole("menuitemradio", { name: "Subtle" })).toBeInTheDocument();
         });
 
 
-        it("keeps the mute choice and the one engine across screens", async () => {
+        it("keeps the sound mode and the one engine across screens", async () => {
             const audio = createFakeEngine();
             const { current, user } = setup(ann, undefined, audio);
             act(() => current().set({ screen: new SomeOption(lobby()), status: "Live" }));
-            await user.click(muteButton());
-            expect(audio.muted).toBe(true);
+            await user.click(soundButton());
+            expect(audio.mode).toBe("full");
             act(() => current().set({ screen: new SomeOption(playing), status: "Live" }));
             await user.click(screen.getByRole("button", { name: "Menu" }));
-            expect(screen.getByRole("menuitem", { name: "Unmute sounds" })).toBeInTheDocument();
+            expect(screen.getByRole("menuitemradio", { name: "Full" }))
+            .toHaveAttribute("aria-checked", "true");
         });
 
 

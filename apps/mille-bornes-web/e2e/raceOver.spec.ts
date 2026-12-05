@@ -18,8 +18,8 @@ test("between races the score sheet and the countdown show, then the next race i
     await createGame(ann);
     // Full, not Short: a Short game can end with its first race, and then no
     // race-over sheet ever shows.
-    await ann.getByRole("button", { name: "Full" }).tap();
-    await expect(ann.getByRole("button", { name: /Full/u }))
+    await ann.getByRole("button", { name: "Full", exact: true }).tap();
+    await expect(ann.getByRole("button", { name: "Full", exact: true }))
     .toHaveAttribute("aria-pressed", "true");
     await fillWithRobots(ann, 4);
     await startGame(ann);

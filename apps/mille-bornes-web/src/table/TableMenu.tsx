@@ -1,7 +1,7 @@
 import { Option } from "@repo/depot/option";
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactElement } from "react";
 import type { AudioEngine } from "../sound/audioEngine.mjs";
-import { MuteButton } from "../sound/MuteButton.js";
+import { SoundModeMenuGroup } from "../sound/SoundModeMenuGroup.js";
 
 
 /** What `TableMenu` needs. */
@@ -49,14 +49,15 @@ function swallowNextClick(): void {
 
 /**
  * The game table's menu: a 44 by 44 button that opens a short list over the
- * table (it moves nothing) with Mute or Unmute sounds and, for the organizer,
- * End game.  Enter, Space or the Down arrow opens it with the first item
+ * table (it moves nothing) with the sound mode (Muted, Subtle or Full, three
+ * radio items) and, for the organizer, End game.  Enter, Space or the Down arrow opens it with the first item
  * focused (a tap leaves the focus on the button); the arrow keys, Home and
  * End move in it.  Escape (wherever the focus is), a tap elsewhere or choosing
  * End game closes it, and Escape and End game give the focus back to the
  * button.  A tap elsewhere only closes it: what was under the finger does
  * not get that tap.  A hazard against the player's team closes it too.
- * Muting leaves it open, so the item's changed words show what the tap did.
+ * Choosing a sound mode leaves it open, so the checked radio shows what the
+ * tap did.
  * Place it in a positioned box: it sits at that box's top right.
  * @param props - The audio engine and the End game action, if any
  * @returns The button and, while open, the list
@@ -72,7 +73,9 @@ export function TableMenu(props: TableMenuProps): ReactElement {
     const menuId = useId();
 
     const items = (): HTMLElement[] => [
-        ...(root.current?.querySelectorAll<HTMLElement>("[role=menuitem]") ?? [])
+        ...(root.current?.querySelectorAll<HTMLElement>(
+            "[role=menuitem], [role=menuitemradio]"
+        ) ?? [])
     ];
 
     const close = (refocus: boolean): void => {
@@ -186,7 +189,7 @@ export function TableMenu(props: TableMenuProps): ReactElement {
             </button>
             {open ?
                 <div id={menuId} role="menu" aria-labelledby={buttonId} className="menu-list">
-                    <MuteButton engine={props.engine} variant="menuitem" />
+                    <SoundModeMenuGroup engine={props.engine} />
                     {props.onEndGame.match(
                         (endGame) => (
                             <button

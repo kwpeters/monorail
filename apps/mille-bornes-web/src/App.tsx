@@ -9,7 +9,7 @@ import { LobbyScreen } from "./screens/LobbyScreen.js";
 import { NameEntryScreen } from "./screens/NameEntryScreen.js";
 import { Shell } from "./screens/Shell.js";
 import { WaitingScreen } from "./screens/WaitingScreen.js";
-import { MuteButton } from "./sound/MuteButton.js";
+import { SoundModeButton } from "./sound/SoundModeButton.js";
 import { SoundProvider } from "./sound/SoundProvider.js";
 import { useAudioEngine } from "./sound/useSound.js";
 import type { AudioEngine } from "./sound/audioEngine.mjs";
@@ -65,7 +65,7 @@ export function App(props: AppProps): ReactElement {
 // Name entry without a credential, otherwise the followed screen.
 function Routes(): ReactElement {
     const session = useSession();
-    const mute = <MuteButton engine={useAudioEngine()} />;
+    const mute = <SoundModeButton engine={useAudioEngine()} />;
     if (session.active.isNone) {
         return (
             <Shell controls={mute}>

@@ -31,14 +31,14 @@ test("the table has no header: the page keeps its title, and the other screens k
     await enterName(ann, "Ann");
     await createGame(ann);
     await fillWithRobots(ann, 2);
-    // The waiting room has its header, with the mute button.
-    await expect(ann.getByRole("banner").getByRole("button", { name: /mute sounds$/iu }))
+    // The waiting room has its header, with the sound button.
+    await expect(ann.getByRole("banner").getByRole("button", { name: /^Sound:/u }))
     .toBeVisible();
 
     await startGame(ann);
     await expect(ann.getByRole("banner")).toHaveCount(0);
     await expect(ann.locator(".shell-bar")).toHaveCount(0);
-    await expect(ann.getByRole("button", { name: /mute sounds$/iu })).toHaveCount(0);
+    await expect(ann.getByRole("button", { name: /^Sound:/u })).toHaveCount(0);
     // One h1 for the page, hidden from sight; the table's own headings follow.
     const title = ann.getByRole("heading", { level: 1 });
     await expect(title).toHaveCount(1);
@@ -106,12 +106,17 @@ test("at 320 x 568 the menu opens over the table inside the screen, moving nothi
 
     // The items are 44 px tall, and each is the topmost thing at its centre
     // (the hand and the table do not cover them).
-    const items = await ann.getByRole("menuitem").evaluateAll((all) => all.map((el) => {
+    const items = await ann.locator("[role=menuitem], [role=menuitemradio]").evaluateAll((all) => all.map((el) => {
         const r = el.getBoundingClientRect();
         const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
         return { name: el.textContent, height: r.height, width: r.width, onTop: hit === el || el.contains(hit) };
     }));
-    expect(items.map((i) => i.name)).toEqual([expect.stringContaining("Mute sounds"), "End game"]);
+    expect(items.map((i) => i.name)).toEqual([
+        expect.stringContaining("Muted"),
+        expect.stringContaining("Subtle"),
+        expect.stringContaining("Full"),
+        "End game"
+    ]);
     for (const item of items) {
         expect(item.height, `${item.name} is tall enough`).toBeGreaterThanOrEqual(minTarget - 0.5);
         expect(item.onTop, `${item.name} is not covered`).toBe(true);
@@ -143,8 +148,10 @@ test("the menu closes on Escape, on a tap outside, and on End game, and keeps fo
     await button.focus();
     await ann.keyboard.press("Enter");
     await expect(menu).toBeVisible();
-    await expect(ann.getByRole("menuitem").first()).toBeFocused();
+    await expect(ann.getByRole("menuitemradio", { name: "Muted" })).toBeFocused();
     await ann.keyboard.press("ArrowDown");
+    await expect(ann.getByRole("menuitemradio", { name: "Subtle" })).toBeFocused();
+    await ann.keyboard.press("End");
     await expect(ann.getByRole("menuitem", { name: "End game" })).toBeFocused();
     await ann.keyboard.press("Escape");
     await expect(menu).toBeHidden();
@@ -162,25 +169,29 @@ test("the menu closes on Escape, on a tap outside, and on End game, and keeps fo
 });
 
 
-test("Mute sounds says what it does, flips in the open menu, and is remembered", async ({
+test("the sound radios show the mode, change it in the open menu, and are remembered", async ({
     openPhone
 }) => {
     const ann = await openPhone();
     await toTable(ann);
     const button = ann.getByRole("button", { name: "Menu" });
     await button.tap();
-    await ann.getByRole("menuitem", { name: "Mute sounds" }).tap();
+    await expect(ann.getByRole("menuitemradio", { name: "Subtle" }))
+    .toHaveAttribute("aria-checked", "true");
+    await ann.getByRole("menuitemradio", { name: "Full" }).tap();
     await expect(ann.getByRole("menu")).toBeVisible();
-    await expect(ann.getByRole("menuitem", { name: "Unmute sounds" })).toBeVisible();
+    await expect(ann.getByRole("menuitemradio", { name: "Full" }))
+    .toHaveAttribute("aria-checked", "true");
 
     await ann.reload();
     await expect(hand(ann)).toBeVisible();
     await ann.getByRole("button", { name: "Menu" }).tap();
-    await expect(ann.getByRole("menuitem", { name: "Unmute sounds" })).toBeVisible();
+    await expect(ann.getByRole("menuitemradio", { name: "Full" }))
+    .toHaveAttribute("aria-checked", "true");
 });
 
 
-test("a player who is not the organizer has Mute sounds and no End game", async ({
+test("a player who is not the organizer has the sound radios and no End game", async ({
     openPhone
 }) => {
     const [ann, bea] = await Promise.all([openPhone(), openPhone()]);
@@ -193,11 +204,12 @@ test("a player who is not the organizer has Mute sounds and no End game", async 
     await expect(hand(bea)).toBeVisible();
 
     await bea.getByRole("button", { name: "Menu" }).tap();
-    await expect(bea.getByRole("menuitem")).toHaveCount(1);
-    await expect(bea.getByRole("menuitem", { name: "Mute sounds" })).toBeVisible();
+    await expect(bea.getByRole("menuitemradio")).toHaveCount(3);
+    await expect(bea.getByRole("menuitem")).toHaveCount(0);
 
     await ann.getByRole("button", { name: "Menu" }).tap();
-    await expect(ann.getByRole("menuitem")).toHaveCount(2);
+    await expect(ann.getByRole("menuitemradio")).toHaveCount(3);
+    await expect(ann.getByRole("menuitem")).toHaveCount(1);
 });
 
 

@@ -42,8 +42,14 @@ function menuButton(): HTMLElement {
 }
 
 
+function items(): HTMLElement[] {
+    const menu = screen.queryByRole("menu");
+    return [...menu?.querySelectorAll<HTMLElement>("[role=menuitem], [role=menuitemradio]") ?? []];
+}
+
+
 function labels(): string[] {
-    return screen.queryAllByRole("menuitem").map((i) => i.textContent);
+    return items().map((i) => i.textContent);
 }
 
 
@@ -95,7 +101,7 @@ describe("TableMenu", () => {
                 const { user, unmount } = show();
                 menuButton().focus();
                 await user.keyboard(key);
-                expect(screen.getAllByRole("menuitem")[0]).toHaveFocus();
+                expect(screen.getAllByRole("menuitemradio")[0]).toHaveFocus();
                 unmount();
             }
         });
@@ -106,7 +112,7 @@ describe("TableMenu", () => {
             menuButton().focus();
             await user.keyboard("{ArrowDown}");
             expect(screen.getByRole("menu")).toBeInTheDocument();
-            expect(screen.getAllByRole("menuitem")[0]).toHaveFocus();
+            expect(screen.getAllByRole("menuitemradio")[0]).toHaveFocus();
         });
 
     });
@@ -114,45 +120,54 @@ describe("TableMenu", () => {
 
     describe("the items", () => {
 
-        it("offer Mute sounds alone to a player who is not the organizer", async () => {
+        it("are the three sound radios alone for a player who is not the organizer", async () => {
             const { user } = show();
             await user.click(menuButton());
-            expect(labels()).toHaveLength(1);
-            expect(labels()[0]).toContain("Mute sounds");
+            expect(labels()).toEqual(["\u{1F507}Muted", "\u{1F509}Subtle", "\u{1F50A}Full"]);
+            expect(screen.queryAllByRole("menuitem")).toHaveLength(0);
         });
 
 
-        it("add End game for the organizer", async () => {
+        it("add End game after the radios for the organizer", async () => {
             const { user } = show(new SomeOption(vi.fn()));
             await user.click(menuButton());
-            expect(labels()).toHaveLength(2);
-            expect(labels()[0]).toContain("Mute sounds");
-            expect(labels()[1]).toBe("End game");
+            expect(labels()).toEqual([
+                "\u{1F507}Muted", "\u{1F509}Subtle", "\u{1F50A}Full", "End game"
+            ]);
         });
 
 
         it("are not in the tab order, since the menu is one stop", async () => {
             const { user } = show(new SomeOption(vi.fn()));
             await user.click(menuButton());
-            for (const item of screen.getAllByRole("menuitem")) {
+            expect(items()).toHaveLength(4);
+            for (const item of items()) {
                 expect(item).toHaveAttribute("tabindex", "-1");
             }
         });
 
 
-        it("take the arrow keys, Home and End, wrapping at both ends", async () => {
+        it("take the arrow keys, Home and End across the radios, wrapping at both ends", async () => {
             const { user } = show(new SomeOption(vi.fn()));
             menuButton().focus();
             await user.keyboard("{Enter}");
-            const [mute, end] = screen.getAllByRole("menuitem");
+            const [muted, subtle, full] = screen.getAllByRole("menuitemradio");
+            const end = screen.getByRole("menuitem", { name: "End game" });
+            expect(muted).toHaveFocus();
+            await user.keyboard("{ArrowDown}");
+            expect(subtle).toHaveFocus();
+            await user.keyboard("{ArrowDown}");
+            expect(full).toHaveFocus();
             await user.keyboard("{ArrowDown}");
             expect(end).toHaveFocus();
             await user.keyboard("{ArrowDown}");
-            expect(mute).toHaveFocus();
+            expect(muted).toHaveFocus();
             await user.keyboard("{ArrowUp}");
             expect(end).toHaveFocus();
+            await user.keyboard("{ArrowUp}");
+            expect(full).toHaveFocus();
             await user.keyboard("{Home}");
-            expect(mute).toHaveFocus();
+            expect(muted).toHaveFocus();
             await user.keyboard("{End}");
             expect(end).toHaveFocus();
         });
@@ -162,7 +177,7 @@ describe("TableMenu", () => {
             const { user } = show(new SomeOption(vi.fn()));
             await user.click(menuButton());
             await user.keyboard("{ArrowDown}");
-            expect(screen.getAllByRole("menuitem")[0]).toHaveFocus();
+            expect(screen.getAllByRole("menuitemradio")[0]).toHaveFocus();
         });
 
     });
@@ -227,7 +242,7 @@ describe("TableMenu", () => {
         it("is not started by a press inside the menu", async () => {
             const { user, underFinger } = show();
             await user.click(menuButton());
-            await user.click(screen.getByRole("menuitem", { name: "Mute sounds" }));
+            await user.click(screen.getByRole("menuitemradio", { name: "Full" }));
             await user.click(elsewhere());
             expect(underFinger).not.toHaveBeenCalled();
             await user.click(elsewhere());
@@ -237,9 +252,9 @@ describe("TableMenu", () => {
     });
 
 
-    describe("Mute sounds", () => {
+    describe("the sound radios", () => {
 
-        it("flips to Unmute sounds in the open menu, mutes the engine, and persists", async () => {
+        it("set the mode, persist it, and leave the menu open", async () => {
             const storage = createMemoryStorage();
             const engine = createAudioEngine({
                 createContext: () => NoneOption.get(),
@@ -247,26 +262,29 @@ describe("TableMenu", () => {
             });
             const { user } = show(NoneOption.get(), engine);
             await user.click(menuButton());
-            await user.click(screen.getByRole("menuitem", { name: "Mute sounds" }));
-            expect(engine.muted).toBe(true);
-            expect(storage.items.get(soundModeStorageKey)).toBe("muted");
-            expect(screen.getByRole("menuitem", { name: "Unmute sounds" })).toBeInTheDocument();
+            await user.click(screen.getByRole("menuitemradio", { name: "Full" }));
+            expect(engine.mode).toBe("full");
+            expect(storage.items.get(soundModeStorageKey)).toBe("full");
+            expect(screen.getByRole("menuitemradio", { name: "Full" }))
+            .toHaveAttribute("aria-checked", "true");
+            expect(screen.getByRole("menuitemradio", { name: "Subtle" }))
+            .toHaveAttribute("aria-checked", "false");
             expect(screen.getByRole("menu")).toBeInTheDocument();
-            await user.click(screen.getByRole("menuitem", { name: "Unmute sounds" }));
-            expect(engine.muted).toBe(false);
-            expect(storage.items.get(soundModeStorageKey)).toBe("subtle");
-            expect(screen.getByRole("menuitem", { name: "Mute sounds" })).toBeInTheDocument();
+            await user.click(screen.getByRole("menuitemradio", { name: "Muted" }));
+            expect(engine.muted).toBe(true);
+            expect(screen.getByRole("menu")).toBeInTheDocument();
         });
 
 
-        it("shows the engine's state when the menu opens again", async () => {
+        it("show the engine's mode when the menu opens again", async () => {
             const { user, engine } = show();
             await user.click(menuButton());
-            await user.click(screen.getByRole("menuitem", { name: "Mute sounds" }));
+            await user.click(screen.getByRole("menuitemradio", { name: "Muted" }));
             await user.click(menuButton());
             await user.click(menuButton());
             expect(engine.muted).toBe(true);
-            expect(screen.getByRole("menuitem", { name: "Unmute sounds" })).toBeInTheDocument();
+            expect(screen.getByRole("menuitemradio", { name: "Muted" }))
+            .toHaveAttribute("aria-checked", "true");
         });
 
     });

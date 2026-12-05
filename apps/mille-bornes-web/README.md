@@ -54,7 +54,7 @@ A robot takes the top discard only when its team can use it at once,
 and does not discard what the next player's team could use.
 The table has no header:
 the **Menu** button at the right of the message box on top
-opens Mute sounds
+opens the sound mode (Muted, Subtle or Full)
 and, for the organizer, End game.
 A long press on a card explains it,
 and so does the ❓ button (named **What's this?**),

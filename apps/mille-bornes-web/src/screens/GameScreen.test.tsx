@@ -1496,7 +1496,7 @@ describe("GameScreen", () => {
         });
 
 
-        it("can be opened during a window against the player's team, to mute", async () => {
+        it("can be opened during a hazard window against the player's team, to set the sound", async () => {
             // The engine is the test's own: a muted default engine would be
             // shared with the other tests.
             render(
@@ -1511,8 +1511,9 @@ describe("GameScreen", () => {
             );
             const user = userEvent.setup();
             await user.click(screen.getByRole("button", { name: "Menu" }));
-            await user.click(screen.getByRole("menuitem", { name: "Mute sounds" }));
-            expect(screen.getByRole("menuitem", { name: "Unmute sounds" })).toBeInTheDocument();
+            await user.click(screen.getByRole("menuitemradio", { name: "Muted" }));
+            expect(screen.getByRole("menuitemradio", { name: "Muted" }))
+            .toHaveAttribute("aria-checked", "true");
         });
 
     });
@@ -1656,15 +1657,15 @@ describe("GameScreen", () => {
         });
 
 
-        it("gives everyone else a menu with Mute and no End game", async () => {
+        it("gives everyone else a menu with the sound radios and no End game", async () => {
             for (const data of [
                 playingScreen(viewOf(midRace, "Bob")),
                 screenOf(raceOver, "Ann", { timer: next }),
             ]) {
                 const { unmount } = inShell(data);
                 expect(await endGameControl()).toBeNull();
-                expect(screen.getByRole("menuitem", { name: "Mute sounds" })).toBeInTheDocument();
-                expect(screen.getAllByRole("menuitem")).toHaveLength(1);
+                expect(screen.getAllByRole("menuitemradio")).toHaveLength(3);
+                expect(screen.queryAllByRole("menuitem")).toHaveLength(0);
                 unmount();
             }
         });
