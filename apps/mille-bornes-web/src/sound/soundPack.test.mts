@@ -18,7 +18,7 @@ import { shuffleDeck } from "@repo/mille-bornes-core/deck";
 import { seededRandom } from "@repo/mille-bornes-core/simulation";
 import { variantForSeatCount } from "@repo/mille-bornes-core/variant";
 import {
-    soundNameSchema, soundPack, soundsFor, vibrationFor, type SoundName
+    soundNameSchema, soundPack, soundsFor, stopsFor, vibrationFor, type SoundName
 } from "./soundPack.mjs";
 
 
@@ -138,32 +138,32 @@ describe("soundPack", () => {
 });
 
 
+// A Record over every event type, so a new event is a compile error here.
+// Each is the sounds Ann hears for an event as her screen receives it.
+/* eslint-disable @typescript-eslint/naming-convention */
+const table: Record<GameEvent["type"], readonly [GameEvent, ReadonlyArray<SoundName>]> = {
+    RaceDealt:           [eventOf(dealt, "RaceDealt"), []],
+    TurnStarted:         [eventOf(bobDrives, "TurnStarted"), ["yourTurn"]],
+    CardDrawn:           [eventOf(bobDrives, "CardDrawn"), ["draw"]],
+    DistancePlayed:      [eventOf(annDrives, "DistancePlayed"), ["drive"]],
+    HazardPlayed:        [eventOf(attacked, "HazardPlayed"), ["hazard"]],
+    HazardLanded:        [eventOf(landed, "HazardLanded"), ["hazard"]],
+    RemedyPlayed:        [eventOf(repaired, "RemedyPlayed"), ["remedy"]],
+    SafetyPlayed:        [eventOf(safety, "SafetyPlayed"), ["safety"]],
+    CoupFourrePlayed:    [eventOf(coupFourre, "CoupFourrePlayed"), ["coupFourre"]],
+    CardDiscarded:       [eventOf(discarded, "CardDiscarded"), ["discard"]],
+    ExtensionOffered:    [eventOf(offered, "ExtensionOffered"), ["yourTurn"]],
+    ExtensionCalled:     [eventOf(called, "ExtensionCalled"), []],
+    ExtensionDeclined:   [eventOf(declined.events, "ExtensionDeclined"), []],
+    RaceEnded:           [eventOf(declined.events, "RaceEnded"), ["raceWon"]],
+    GameEnded:           [eventOf(gameEnded, "GameEnded"), ["gameOver"]],
+    DiscardTaken:        [eventOf(annTakes, "DiscardTaken"), ["draw"]],
+    DrawPileReplenished: [eventOf(reshuffled, "DrawPileReplenished"), ["draw"]]
+};
+/* eslint-enable @typescript-eslint/naming-convention */
+
+
 describe("soundsFor", () => {
-
-    // A Record over every event type, so a new event is a compile error here.
-    // Each is the sounds Ann hears for an event as her screen receives it.
-    /* eslint-disable @typescript-eslint/naming-convention */
-    const table: Record<GameEvent["type"], readonly [GameEvent, ReadonlyArray<SoundName>]> = {
-        RaceDealt:           [eventOf(dealt, "RaceDealt"), []],
-        TurnStarted:         [eventOf(bobDrives, "TurnStarted"), ["yourTurn"]],
-        CardDrawn:           [eventOf(bobDrives, "CardDrawn"), ["draw"]],
-        DistancePlayed:      [eventOf(annDrives, "DistancePlayed"), ["drive"]],
-        HazardPlayed:        [eventOf(attacked, "HazardPlayed"), ["hazard"]],
-        HazardLanded:        [eventOf(landed, "HazardLanded"), ["hazard"]],
-        RemedyPlayed:        [eventOf(repaired, "RemedyPlayed"), ["remedy"]],
-        SafetyPlayed:        [eventOf(safety, "SafetyPlayed"), ["safety"]],
-        CoupFourrePlayed:    [eventOf(coupFourre, "CoupFourrePlayed"), ["coupFourre"]],
-        CardDiscarded:       [eventOf(discarded, "CardDiscarded"), ["discard"]],
-        ExtensionOffered:    [eventOf(offered, "ExtensionOffered"), ["yourTurn"]],
-        ExtensionCalled:     [eventOf(called, "ExtensionCalled"), []],
-        ExtensionDeclined:   [eventOf(declined.events, "ExtensionDeclined"), []],
-        RaceEnded:           [eventOf(declined.events, "RaceEnded"), ["raceWon"]],
-        GameEnded:           [eventOf(gameEnded, "GameEnded"), ["gameOver"]],
-        DiscardTaken:        [eventOf(annTakes, "DiscardTaken"), ["draw"]],
-        DrawPileReplenished: [eventOf(reshuffled, "DrawPileReplenished"), ["draw"]]
-    };
-    /* eslint-enable @typescript-eslint/naming-convention */
-
 
     it.each(Object.entries(table))("makes the sounds for %s", (type, [event, expected]) => {
         expect(event.type).toBe(type);
@@ -394,6 +394,217 @@ describe("soundsFor", () => {
         const strangers: PlayerView = { ...annView, seats: [] };
         for (const [event] of Object.values(table)) {
             expect(() => soundsFor(event, strangers)).not.toThrow();
+        }
+    });
+
+});
+
+
+describe("soundsFor in muted", () => {
+
+    it("is silent for every event", () => {
+        for (const [event] of Object.values(table)) {
+            expect(soundsFor(event, annView, "muted")).toEqual([]);
+        }
+        expect(soundsFor(eventOf(rolled, "RemedyPlayed"), annView, "muted")).toEqual([]);
+    });
+
+});
+
+
+describe("soundsFor with no mode", () => {
+
+    it("is subtle", () => {
+        for (const [event] of Object.values(table)) {
+            expect(soundsFor(event, annView)).toEqual(soundsFor(event, annView, "subtle"));
+        }
+    });
+
+});
+
+
+describe("soundsFor in full", () => {
+
+    const full = (event: GameEvent, view: PlayerView = annView): ReadonlyArray<string> => {
+        return soundsFor(event, view, "full");
+    };
+
+    // Ann and Cy (team 0) against Bob and Di (team 1).
+    const game = arrange(
+        4,
+        [
+            ["Ann", [Card.flatTire, Card.dist50]],
+            ["Bob", [Card.dist75, Card.drivingAce]],
+            ["Cy", [Card.roll, Card.stop]],
+            ["Di", [Card.punctureProof, Card.dist25]]
+        ],
+        [rollingZone(), rollingZone()]
+    );
+    const attackSeenBy = (viewer: string): GameEvent => eventOf(
+        eventsOf(
+            game, game.players[0]!.seat.id,
+            { type: "Attack", card: Card.flatTire, targetTeam: team(1) },
+            game.players.find((p) => p.seat.name === viewer)!.seat.id
+        ),
+        "HazardPlayed"
+    );
+
+
+    it("deals with a deal and says nothing of the extension being called or declined", () => {
+        expect(full(eventOf(dealt, "RaceDealt"))).toEqual(["deal"]);
+        expect(full(eventOf(called, "ExtensionCalled"))).toEqual([]);
+        expect(full(eventOf(declined.events, "ExtensionDeclined"))).toEqual([]);
+    });
+
+
+    it("says your turn only to the player whose turn it is or who is offered the extension", () => {
+        const next = eventOf(annDrives, "TurnStarted");
+        expect(full(next, bobView)).toEqual(["yourTurn"]);
+        expect(full(next, annView)).toEqual([]);
+        const offer = eventOf(offered, "ExtensionOffered");
+        expect(full(offer, annView)).toEqual(["yourTurn"]);
+        expect(full(offer, bobView)).toEqual([]);
+    });
+
+
+    it("slides a card only for the player who drew or took it", () => {
+        expect(full(eventOf(annDrives, "CardDrawn"))).toEqual([]);
+        expect(full(eventOf(bobDrives, "CardDrawn"))).toEqual(["cardSlide"]);
+        expect(full(eventOf(annTakes, "DiscardTaken"))).toEqual(["cardSlide"]);
+        expect(full(eventOf(bobTakes, "DiscardTaken"))).toEqual([]);
+    });
+
+
+    it("shuffles when the draw pile is replenished, for everyone", () => {
+        const event = eventOf(reshuffled, "DrawPileReplenished");
+        expect(full(event, annView)).toEqual(["shuffle"]);
+        expect(full(event, bobView)).toEqual(["shuffle"]);
+    });
+
+
+    it("places a card and drives for a distance", () => {
+        expect(full(eventOf(annDrives, "DistancePlayed"))).toEqual(["cardPlace", "drive"]);
+    });
+
+
+    it("places a card for a hazard played on another team, with no clock", () => {
+        expect(full(eventOf(attacked, "HazardPlayed"))).toEqual(["cardPlace"]);
+    });
+
+
+    it("a hazard played on the viewer's team adds the clock for every member of it, whatever they hold", () => {
+        const event = attackSeenBy("Bob");
+        const bob = viewOf(game, "Bob");
+        const emptyHanded: PlayerView = { ...bob, me: { ...bob.me, hand: [] } };
+        const holder: PlayerView = {
+            ...bob, me: { ...bob.me, hand: [Card.punctureProof, Card.punctureProof] }
+        };
+        expect(full(event, emptyHanded)).toEqual(["cardPlace", "windowClock"]);
+        expect(full(event, emptyHanded)).toEqual(full(event, holder));
+        expect(full(attackSeenBy("Di"), viewOf(game, "Di")))
+        .toEqual(["cardPlace", "windowClock"]);
+    });
+
+
+    it("a hazard on another team adds no clock", () => {
+        for (const name of ["Ann", "Cy"]) {
+            expect(full(attackSeenBy(name), viewOf(game, name))).toEqual(["cardPlace"]);
+        }
+    });
+
+
+    it.each([
+        [Card.stop, "screech"],
+        [Card.speedLimit, "screech"],
+        [Card.accident, "accident"],
+        [Card.flatTire, "flatTire"],
+        [Card.outOfGas, "outOfGas"]
+    ] as const)("sounds %s landing as %s", (card, sound) => {
+        const event: GameEvent = { type: "HazardLanded", card, targetTeam: team(1) };
+        expect(full(event)).toEqual([sound]);
+    });
+
+
+    it("places a card and sounds a remedy, with a boing for Roll", () => {
+        expect(full(eventOf(repaired, "RemedyPlayed"))).toEqual(["cardPlace", "remedy"]);
+        expect(full(eventOf(rolled, "RemedyPlayed"))).toEqual(["cardPlace", "remedy", "roll"]);
+    });
+
+
+    it("places a card and sounds a safety and a coup fourre", () => {
+        expect(full(eventOf(safety, "SafetyPlayed"))).toEqual(["cardPlace", "safety"]);
+        expect(full(eventOf(coupFourre, "CoupFourrePlayed")))
+        .toEqual(["cardPlace", "coupFourre"]);
+    });
+
+
+    it("lays a discard on the discard pile", () => {
+        expect(full(eventOf(discarded, "CardDiscarded"))).toEqual(["discardPlace"]);
+    });
+
+
+    it("the winners of a race hear raceWon and the others nothing", () => {
+        const ended = eventOf(declined.events, "RaceEnded");
+        expect(full(ended, annView)).toEqual(["raceWon"]);
+        expect(full(ended, bobView)).toEqual([]);
+    });
+
+
+    it("sounds the game over for everyone", () => {
+        const over = eventOf(gameEnded, "GameEnded");
+        expect(full(over, annView)).toEqual(["gameOver"]);
+        expect(full(over, bobView)).toEqual(["gameOver"]);
+    });
+
+
+    it("the robot Sir Honks-a-Lot adds honk last", () => {
+        const robot = PlayerName.tryCreate("Sir Honks-a-Lot").throwIfFailed();
+        const renamed: Game = {
+            ...midRace,
+            players: midRace.players.map((p, i) => i === 1 ?
+                { ...p, seat: { ...p.seat, name: robot } } :
+                p)
+        };
+        const move = (command: Command): GameEvent[] => [...eventsOf(
+            play(renamed, "Ann", { type: "Drive", card: "50" }), bobId, command
+        )];
+        const seen = viewOf(renamed, "Ann");
+        expect(full(eventOf(move({ type: "Drive", card: "75" }), "DistancePlayed"), seen))
+        .toEqual(["cardPlace", "drive", "honk"]);
+        expect(full(eventOf(move({ type: "Discard", card: "25" }), "CardDiscarded"), seen))
+        .toEqual(["discardPlace", "honk"]);
+    });
+
+});
+
+
+describe("stopsFor", () => {
+
+    it("stops the window clock in full when the hazard lands or a coup fourre counters it", () => {
+        expect(stopsFor(eventOf(landed, "HazardLanded"), annView, "full")).toEqual(["windowClock"]);
+        expect(stopsFor(eventOf(coupFourre, "CoupFourrePlayed"), annView, "full"))
+        .toEqual(["windowClock"]);
+    });
+
+
+    it("stops nothing for any other event in full", () => {
+        const others = [
+            eventOf(attacked, "HazardPlayed"), eventOf(annDrives, "TurnStarted"),
+            eventOf(annDrives, "DistancePlayed"), eventOf(safety, "SafetyPlayed"),
+            eventOf(declined.events, "RaceEnded"), eventOf(gameEnded, "GameEnded")
+        ];
+        for (const event of others) {
+            expect(stopsFor(event, annView, "full")).toEqual([]);
+        }
+    });
+
+
+    it("stops nothing in subtle, muted or with no mode", () => {
+        const events = [eventOf(landed, "HazardLanded"), eventOf(coupFourre, "CoupFourrePlayed")];
+        for (const event of events) {
+            expect(stopsFor(event, annView, "subtle")).toEqual([]);
+            expect(stopsFor(event, annView, "muted")).toEqual([]);
+            expect(stopsFor(event, annView)).toEqual([]);
         }
     });
 
