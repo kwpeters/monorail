@@ -1,0 +1,144 @@
+# Credits
+
+Every sound in this folder is released under CC0 1.0 (public domain dedication),
+<https://creativecommons.org/publicdomain/zero/1.0/>.
+No credit is required;
+it is given here anyway.
+Each clip was converted to mono MP3 and level-matched (see `README.md`),
+and `sputter` and `clock` were also trimmed.
+
+- `shuffle.mp3`
+  - Author: BMacZero
+  - Title: Shuffle.wav
+  - Source page: <https://freesound.org/people/BMacZero/sounds/96130/>
+  - License: CC0 1.0
+- `slide1.mp3`
+  - Author: Kenney, Casino Audio pack, OpenGameArt
+  - Title: card-slide-1.ogg
+  - Source page: <https://opengameart.org/content/54-casino-sound-effects-cards-dice-chips>
+  - License: CC0 1.0
+- `slide2.mp3`
+  - Author: Kenney, Casino Audio pack, OpenGameArt
+  - Title: card-slide-2.ogg
+  - Source page: <https://opengameart.org/content/54-casino-sound-effects-cards-dice-chips>
+  - License: CC0 1.0
+- `slide3.mp3`
+  - Author: Kenney, Casino Audio pack, OpenGameArt
+  - Title: card-slide-3.ogg
+  - Source page: <https://opengameart.org/content/54-casino-sound-effects-cards-dice-chips>
+  - License: CC0 1.0
+- `slide4.mp3`
+  - Author: Kenney, Casino Audio pack, OpenGameArt
+  - Title: card-slide-4.ogg
+  - Source page: <https://opengameart.org/content/54-casino-sound-effects-cards-dice-chips>
+  - License: CC0 1.0
+- `slide5.mp3`
+  - Author: Kenney, Casino Audio pack, OpenGameArt
+  - Title: card-slide-5.ogg
+  - Source page: <https://opengameart.org/content/54-casino-sound-effects-cards-dice-chips>
+  - License: CC0 1.0
+- `slide6.mp3`
+  - Author: Kenney, Casino Audio pack, OpenGameArt
+  - Title: card-slide-6.ogg
+  - Source page: <https://opengameart.org/content/54-casino-sound-effects-cards-dice-chips>
+  - License: CC0 1.0
+- `slide7.mp3`
+  - Author: Kenney, Casino Audio pack, OpenGameArt
+  - Title: card-slide-7.ogg
+  - Source page: <https://opengameart.org/content/54-casino-sound-effects-cards-dice-chips>
+  - License: CC0 1.0
+- `slide8.mp3`
+  - Author: Kenney, Casino Audio pack, OpenGameArt
+  - Title: card-slide-8.ogg
+  - Source page: <https://opengameart.org/content/54-casino-sound-effects-cards-dice-chips>
+  - License: CC0 1.0
+- `place1.mp3`
+  - Author: Kenney, Casino Audio pack, OpenGameArt
+  - Title: card-place-1.ogg
+  - Source page: <https://opengameart.org/content/54-casino-sound-effects-cards-dice-chips>
+  - License: CC0 1.0
+- `place2.mp3`
+  - Author: Kenney, Casino Audio pack, OpenGameArt
+  - Title: card-place-2.ogg
+  - Source page: <https://opengameart.org/content/54-casino-sound-effects-cards-dice-chips>
+  - License: CC0 1.0
+- `place3.mp3`
+  - Author: Kenney, Casino Audio pack, OpenGameArt
+  - Title: card-place-3.ogg
+  - Source page: <https://opengameart.org/content/54-casino-sound-effects-cards-dice-chips>
+  - License: CC0 1.0
+- `place4.mp3`
+  - Author: Kenney, Casino Audio pack, OpenGameArt
+  - Title: card-place-4.ogg
+  - Source page: <https://opengameart.org/content/54-casino-sound-effects-cards-dice-chips>
+  - License: CC0 1.0
+- `engine.mp3`
+  - Author: hy96
+  - Title: passing motorcycle.wav
+  - Source page: <https://freesound.org/people/hy96/sounds/48180/>
+  - License: CC0 1.0
+- `screech.mp3`
+  - Author: egomassive
+  - Title: Tire.ogg
+  - Source page: <https://freesound.org/people/egomassive/sounds/536769/>
+  - License: CC0 1.0
+- `accident.mp3`
+  - Author: HoBoTrails
+  - Title: Car Accident with Squeal and Crash
+  - Source page: <https://freesound.org/people/HoBoTrails/sounds/426021/>
+  - License: CC0 1.0
+- `hiss.mp3`
+  - Author: Jofae
+  - Title: Air Hiss
+  - Source page: <https://freesound.org/people/Jofae/sounds/367125/>
+  - License: CC0 1.0
+- `sputter.mp3`
+  - Author: craigsmith
+  - Title: R04-13-Noisy Engine Sputtering.wav
+  - Source page: <https://freesound.org/people/craigsmith/sounds/481707/>
+  - License: CC0 1.0
+- `clock.mp3`
+  - Author: BenjaminNelan
+  - Title: Clock Ticking
+  - Source page: <https://freesound.org/people/BenjaminNelan/sounds/321084/>
+  - License: CC0 1.0
+- `horn.mp3`
+  - Author: FartMuffin
+  - Title: Honk Honk High Pitched Car Horn
+  - Source page: <https://freesound.org/people/FartMuffin/sounds/721413/>
+  - License: CC0 1.0
+- `ding.mp3`
+  - Author: deadrobotmusic
+  - Title: Notification Sound 1
+  - Source page: <https://freesound.org/people/deadrobotmusic/sounds/750607/>
+  - License: CC0 1.0
+- `tada.mp3`
+  - Author: plasterbrain
+  - Title: Tada Fanfare G
+  - Source page: <https://freesound.org/people/plasterbrain/sounds/397353/>
+  - License: CC0 1.0
+- `shield.mp3`
+  - Author: Qvantor
+  - Title: Magic Shield
+  - Source page: <https://freesound.org/people/Qvantor/sounds/880762/>
+  - License: CC0 1.0
+- `orchestraHit.mp3`
+  - Author: astro_denticle
+  - Title: Eb Orch Hit Sym 5 Op.67 - I \[Beethoven\] stab 03
+  - Source page: <https://freesound.org/people/astro_denticle/sounds/822414/>
+  - License: CC0 1.0
+- `kaChing.mp3`
+  - Author: Qvantor
+  - Title: Purchase Ka-Ching
+  - Source page: <https://freesound.org/people/Qvantor/sounds/878619/>
+  - License: CC0 1.0
+- `fanfare.mp3`
+  - Author: el_boss
+  - Title: Game Success Fanfare Short
+  - Source page: <https://freesound.org/people/el_boss/sounds/677858/>
+  - License: CC0 1.0
+- `cheer.mp3`
+  - Author: jayfrosting
+  - Title: Cheer 1 short.wav
+  - Source page: <https://freesound.org/people/jayfrosting/sounds/333405/>
+  - License: CC0 1.0
