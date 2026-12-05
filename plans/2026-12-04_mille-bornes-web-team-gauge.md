@@ -53,14 +53,16 @@ The mockups are in `.superpowers/brainstorm/94-1796427600/content/team-gauge-v4b
 ## Design
 
 1. **A `TeamGauge` component** (`src/table/TeamGauge.tsx`), props
-   `{ team: TeamIndex; miles: number; trip: number }`.
+   `{ team: TeamIndex; miles: number; trip: number; titleId: string }`
+   (`titleId` is the nameplate's id, which labels the lane's section).
    It renders a box with the dial and, as a sibling of the dial, the nameplate:
    `<h2>` with the text "Team N" shown in capitals by CSS.
    The `<h2>` is not inside the dial, because a progress bar's children are presentational.
 2. **The dial** is `role="progressbar"` with the attributes the bar has today
    (label `Team N miles`, `aria-valuemin`, `aria-valuemax`, `aria-valuenow`, `aria-valuetext`)
    and keeps `data-anim-anchor="team-N-card"`.
-   Inside: the ring (a masked conic gradient, `--p` the percent of the trip, capped at 100),
+   Inside: the ring (a conic gradient with an inner disc in the lane's surface color,
+   `--p` the percent of the trip, capped at 100),
    one notch per 100 miles below the trip (`ceil(trip / 100) - 1` of them,
    each `rotate(240deg + 240deg × 100k/trip)`),
    the start mark, the finish mark,
