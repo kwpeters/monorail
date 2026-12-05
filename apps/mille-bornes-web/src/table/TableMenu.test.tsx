@@ -3,7 +3,8 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import type { ReactElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createAudioEngine, muteStorageKey, type AudioEngine } from "../sound/audioEngine.mjs";
+import { createAudioEngine, type AudioEngine } from "../sound/audioEngine.mjs";
+import { soundModeStorageKey } from "../sound/soundMode.mjs";
 import { createFakeEngine, createMemoryStorage } from "../testing/fakeAudio.mjs";
 import { TableMenu } from "./TableMenu.js";
 
@@ -248,12 +249,12 @@ describe("TableMenu", () => {
             await user.click(menuButton());
             await user.click(screen.getByRole("menuitem", { name: "Mute sounds" }));
             expect(engine.muted).toBe(true);
-            expect(storage.items.get(muteStorageKey)).toBe("true");
+            expect(storage.items.get(soundModeStorageKey)).toBe("muted");
             expect(screen.getByRole("menuitem", { name: "Unmute sounds" })).toBeInTheDocument();
             expect(screen.getByRole("menu")).toBeInTheDocument();
             await user.click(screen.getByRole("menuitem", { name: "Unmute sounds" }));
             expect(engine.muted).toBe(false);
-            expect(storage.items.get(muteStorageKey)).toBe("false");
+            expect(storage.items.get(soundModeStorageKey)).toBe("subtle");
             expect(screen.getByRole("menuitem", { name: "Mute sounds" })).toBeInTheDocument();
         });
 

@@ -245,7 +245,7 @@ describe("useSound", () => {
         it("does not buzz while muted", async () => {
             const vibrate = vi.fn(() => true);
             setVibrate(vibrate);
-            setup([batch], { engine: createFakeEngine(true) });
+            setup([batch], { engine: createFakeEngine("muted") });
             await advance(5000);
             expect(vibrate).not.toHaveBeenCalled();
         });

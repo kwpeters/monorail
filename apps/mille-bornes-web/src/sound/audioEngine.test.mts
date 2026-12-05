@@ -2,9 +2,10 @@ import { NoneOption, SomeOption } from "@repo/depot/option";
 import { describe, expect, it, vi } from "vitest";
 import { createFakeAudio, createMemoryStorage } from "../testing/fakeAudio.mjs";
 import {
-    createAudioEngine, maxSimultaneousSounds, muteStorageKey, type AudioContextLike
+    createAudioEngine, maxSimultaneousSounds, type AudioContextLike
 } from "./audioEngine.mjs";
 import { soundPack } from "./soundPack.mjs";
+import { legacyMuteStorageKey, soundModeStorageKey } from "./soundMode.mjs";
 
 
 function engineWith(audio = createFakeAudio(), initial: Record<string, string> = {}) {
@@ -192,10 +193,10 @@ describe("createAudioEngine", () => {
         it("schedules nothing while muted, and again after unmuting", () => {
             const { engine, audio } = engineWith();
             engine.unlock();
-            engine.setMuted(true);
+            engine.setMode("muted");
             engine.play("drive");
             expect(audio.oscillators).toHaveLength(0);
-            engine.setMuted(false);
+            engine.setMode("subtle");
             engine.play("drive");
             expect(audio.oscillators.length).toBeGreaterThan(0);
         });
@@ -299,16 +300,44 @@ describe("createAudioEngine", () => {
     });
 
 
-    describe("muted", () => {
+    describe("mode", () => {
 
-        it("stops sounds that are already playing, and frees their slots", () => {
+        it("starts in the stored mode", () => {
+            for (const mode of ["muted", "subtle", "full"] as const) {
+                const initial = { [soundModeStorageKey]: mode };
+                expect(engineWith(createFakeAudio(), initial).engine.mode).toBe(mode);
+            }
+            expect(engineWith().engine.mode).toBe("subtle");
+        });
+
+
+        it("starts muted when only the legacy mute key says so", () => {
+            const { engine } = engineWith(createFakeAudio(), { [legacyMuteStorageKey]: "true" });
+            expect(engine.mode).toBe("muted");
+        });
+
+
+        it("setMode stores the mode under soundModeStorageKey", () => {
+            const { engine, storage } = engineWith();
+            engine.setMode("full");
+            expect(engine.mode).toBe("full");
+            expect(storage.items.get(soundModeStorageKey)).toBe("full");
+            const next = createAudioEngine({ createContext: () => NoneOption.get(), storage });
+            expect(next.mode).toBe("full");
+            engine.setMode("muted");
+            expect(storage.items.get(soundModeStorageKey)).toBe("muted");
+            expect(storage.items.size).toBe(1);
+        });
+
+
+        it("switching to muted cuts running sounds and play is a no-op", () => {
             const { engine, audio } = engineWith();
             engine.unlock();
             engine.play("coupFourre");
             engine.play("hazard");
             const scheduled = audio.oscillators.length;
             expect(audio.oscillators.every((o) => o.stoppedAt.length === 1)).toBe(true);
-            engine.setMuted(true);
+            engine.setMode("muted");
             expect(audio.oscillators).toHaveLength(scheduled);
             // Each was stopped at once (a second stop call) and disconnected.
             expect(audio.oscillators.every((o) => o.stoppedAt.length === 2)).toBe(true);
@@ -316,45 +345,29 @@ describe("createAudioEngine", () => {
             // The browser then fires `ended`: releasing twice is harmless.
             expect(() => audio.endAll()).not.toThrow();
             expect(audio.oscillators.every((o) => o.disconnects === 1)).toBe(true);
-            // Muting again, or unmuting, stops nothing more.
-            engine.setMuted(true);
-            engine.setMuted(false);
-            expect(audio.oscillators.every((o) => o.stoppedAt.length === 2)).toBe(true);
             engine.play("drive");
-            expect(audio.oscillators.length).toBeGreaterThan(scheduled);
+            expect(audio.oscillators).toHaveLength(scheduled);
+            // Muting again, or leaving muted, stops nothing more.
+            engine.setMode("muted");
+            engine.setMode("subtle");
+            expect(audio.oscillators.every((o) => o.stoppedAt.length === 2)).toBe(true);
         });
 
 
-        it("starts unmuted with nothing stored", () => {
-            expect(engineWith().engine.muted).toBe(false);
-        });
-
-
-        it("persists the choice in storage under one key, and a new engine reads it", () => {
-            const { engine, storage } = engineWith();
-            engine.setMuted(true);
-            expect(engine.muted).toBe(true);
-            expect(storage.items.get(muteStorageKey)).toBe("true");
-            const next = createAudioEngine({
-                createContext: () => NoneOption.get(),
-                storage
+        it("switching from muted to subtle plays again", () => {
+            const { engine, audio } = engineWith(createFakeAudio(), {
+                [soundModeStorageKey]: "muted"
             });
-            expect(next.muted).toBe(true);
-            engine.setMuted(false);
-            expect(storage.items.get(muteStorageKey)).toBe("false");
-            expect(storage.items.size).toBe(1);
+            engine.unlock();
+            engine.play("drive");
+            expect(audio.oscillators).toHaveLength(0);
+            engine.setMode("subtle");
+            engine.play("drive");
+            expect(audio.oscillators.length).toBeGreaterThan(0);
         });
 
 
-        it("reads a corrupt stored value as unmuted", () => {
-            for (const corrupt of ["", "yes", "1", "{\"muted\":true}", "TRUE"]) {
-                expect(engineWith(createFakeAudio(), { [muteStorageKey]: corrupt }).engine.muted)
-                .toBe(false);
-            }
-        });
-
-
-        it("behaves as unmuted and unpersisted when storage throws", () => {
+        it("a storage that throws still lets setMode change the mode for this visit", () => {
             const storage = {
                 getItem: (): string | null => {
                     throw new Error("denied");
@@ -364,10 +377,20 @@ describe("createAudioEngine", () => {
                 }
             };
             const engine = createAudioEngine({ createContext: () => NoneOption.get(), storage });
-            expect(engine.muted).toBe(false);
-            expect(() => engine.setMuted(true)).not.toThrow();
-            // The choice still holds for this visit.
-            expect(engine.muted).toBe(true);
+            expect(engine.mode).toBe("subtle");
+            expect(() => engine.setMode("muted")).not.toThrow();
+            expect(engine.mode).toBe("muted");
+            expect(() => engine.setMode("full")).not.toThrow();
+            expect(engine.mode).toBe("full");
+        });
+
+
+        it("muted is true only in the muted mode", () => {
+            const { engine } = engineWith();
+            for (const mode of ["muted", "subtle", "full"] as const) {
+                engine.setMode(mode);
+                expect(engine.muted).toBe(mode === "muted");
+            }
         });
 
     });

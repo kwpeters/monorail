@@ -31,8 +31,8 @@ export function MuteButton(props: MuteButtonProps): ReactElement {
     const icon = <span aria-hidden="true">{muted ? "\u{1F507}" : "\u{1F50A}"}</span>;
     const toggle = (): void => {
         engine.unlock();
-        engine.setMuted(!muted);
-        setMuted(!muted);
+        engine.setMode(engine.muted ? "subtle" : "muted");
+        setMuted(engine.muted);
     };
     if (props.variant === "menuitem") {
         // Not in the tab order: a menu is one stop, and arrow keys move in it.

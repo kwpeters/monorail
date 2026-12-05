@@ -30,9 +30,9 @@ describe("SoundProvider", () => {
     });
 
 
-    it("makes a browser engine when none is given, muted from nothing", () => {
+    it("makes a browser engine when none is given, in subtle mode from nothing", () => {
         const { result } = renderHook(() => useAudioEngine(), { wrapper: SoundProvider });
-        expect(result.current.muted).toBe(false);
+        expect(result.current.mode).toBe("subtle");
         // jsdom has no AudioContext: unlocking is a harmless no-op.
         expect(() => result.current.unlock()).not.toThrow();
         expect(() => result.current.play("honk")).not.toThrow();

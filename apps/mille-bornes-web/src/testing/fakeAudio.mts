@@ -1,5 +1,6 @@
 import { vi, type Mock } from "vitest";
 import type { AudioContextLike, AudioEngine, StorageLike } from "../sound/audioEngine.mjs";
+import type { SoundMode } from "../sound/soundMode.mjs";
 
 
 // Test support: never import this from production code.
@@ -168,11 +169,11 @@ export interface FakeEngine extends AudioEngine {
 
 /**
  * Makes an engine that plays nothing and records the calls.
- * @param muted - Whether it starts muted
+ * @param initialMode - The mode it starts in (default `subtle`)
  * @returns The engine
  */
-export function createFakeEngine(muted = false): FakeEngine {
-    let isMuted = muted;
+export function createFakeEngine(initialMode: SoundMode = "subtle"): FakeEngine {
+    let mode = initialMode;
     const played = vi.fn<(name: string) => void>();
     const unlocks = vi.fn<() => void>();
     return {
@@ -181,11 +182,14 @@ export function createFakeEngine(muted = false): FakeEngine {
         unlock:   unlocks,
         play:     played,
         unlocked: false,
-        get muted() {
-            return isMuted;
+        get mode() {
+            return mode;
         },
-        setMuted: (m) => {
-            isMuted = m;
+        get muted() {
+            return mode === "muted";
+        },
+        setMode: (next) => {
+            mode = next;
         }
     };
 }

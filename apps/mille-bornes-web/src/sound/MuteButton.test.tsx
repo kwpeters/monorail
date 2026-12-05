@@ -3,8 +3,9 @@ import { render, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { createFakeAudio, createMemoryStorage } from "../testing/fakeAudio.mjs";
-import { createAudioEngine, muteStorageKey, type AudioContextLike } from "./audioEngine.mjs";
+import { createAudioEngine, type AudioContextLike } from "./audioEngine.mjs";
 import { MuteButton } from "./MuteButton.js";
+import { soundModeStorageKey } from "./soundMode.mjs";
 
 
 function show(initial: Record<string, string> = {}) {
@@ -58,9 +59,9 @@ describe("MuteButton", () => {
         const user = userEvent.setup();
         const { storage, unmount } = show();
         await user.click(screen.getByRole("button"));
-        expect(storage.items.get(muteStorageKey)).toBe("true");
+        expect(storage.items.get(soundModeStorageKey)).toBe("muted");
         unmount();
-        show({ [muteStorageKey]: "true" });
+        show({ [soundModeStorageKey]: "muted" });
         expect(screen.getByRole("button", { name: "Unmute sounds" })).toBeInTheDocument();
     });
 

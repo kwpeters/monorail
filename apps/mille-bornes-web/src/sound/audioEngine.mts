@@ -1,10 +1,7 @@
 import { NoneOption, SomeOption, type Option } from "@repo/depot/option";
 import { startPlaybackSession } from "./playbackSession.mjs";
+import { readSoundMode, soundModeStorageKey, type SoundMode } from "./soundMode.mjs";
 import { soundPack, type SoundName, type Tone } from "./soundPack.mjs";
-
-
-/** The one `localStorage` key that holds the mute choice. */
-export const muteStorageKey = "milleBornes.muted";
 
 
 /** The most sounds that may play at once; a new one cuts the oldest short. */
@@ -72,6 +69,9 @@ export interface AudioEngine {
     /** Whether a gesture has made the context run, so `play` makes noise. */
     readonly unlocked: boolean;
 
+    /** How much sound the game makes; `play` is a no-op when it is muted. */
+    readonly mode: SoundMode;
+
     /** Whether sounds (and vibration, which follows this) are switched off. */
     readonly muted: boolean;
 
@@ -90,10 +90,12 @@ export interface AudioEngine {
     play(name: SoundName): void;
 
     /**
-     * Switches sound off or on and remembers the choice.
-     * @param m - True to mute
+     * Changes the sound mode and remembers the choice; muting also cuts
+     * sounds that are already playing.  Never throws: a storage that fails
+     * means the choice holds for this visit only.
+     * @param mode - The new mode
      */
-    setMuted(m: boolean): void;
+    setMode(mode: SoundMode): void;
 }
 
 
@@ -162,11 +164,12 @@ function startTone(ctx: AudioContextLike, tone: Tone, onEnded: () => void): () =
  * Makes the audio engine.  The context is made lazily by `unlock()`, which a
  * user gesture calls; before that, with no context (the constructor throws or
  * is missing), with a context that cannot resume, or while muted, `play` is a
- * no-op.  The mute choice is kept in `storage` under `muteStorageKey`; a
- * storage that throws, or holds anything but "true", means unmuted.
+ * no-op.  The sound mode is kept in `storage` under `soundModeStorageKey`
+ * (see `readSoundMode` for how it is read); a storage that throws means
+ * subtle.
  * `prepareSession`, if given, runs on every `unlock()`, before the context is
  * made, until it returns true (nothing more to do); a throw counts as false.
- * @param deps - How to make the context, where to keep the mute choice, and an
+ * @param deps - How to make the context, where to keep the sound mode, and an
  * optional gesture-time audio session setup
  * @returns The engine, locked
  */
@@ -177,14 +180,7 @@ export function createAudioEngine(deps: {
 }): AudioEngine {
     let context: Option<AudioContextLike> = NoneOption.get();
     let prepared = false;
-    let muted = ((): boolean => {
-        try {
-            return deps.storage.getItem(muteStorageKey) === "true";
-        }
-        catch {
-            return false;
-        }
-    })();
+    let mode = readSoundMode(deps.storage);
     let live: LiveSound[] = [];
 
     const running = (): Option<AudioContextLike> => (
@@ -227,9 +223,9 @@ export function createAudioEngine(deps: {
 
         play: (name) => {
             const ctx = running();
-            if (muted || ctx.isNone) {
+            if (mode === "muted" || ctx.isNone) {
                 // A phone that locked suspended the context; try to wake it.
-                if (!muted && context.isSome && context.value.state !== "closed") {
+                if (mode !== "muted" && context.isSome && context.value.state !== "closed") {
                     resume(context.value);
                 }
                 return;
@@ -266,18 +262,22 @@ export function createAudioEngine(deps: {
             return running().isSome;
         },
 
-        get muted() {
-            return muted;
+        get mode() {
+            return mode;
         },
 
-        setMuted: (m) => {
-            muted = m;
-            if (m) {
+        get muted() {
+            return mode === "muted";
+        },
+
+        setMode: (next) => {
+            mode = next;
+            if (next === "muted") {
                 // Sounds already scheduled are cut short too.
                 [...live].forEach((sound) => sound.stop());
             }
             try {
-                deps.storage.setItem(muteStorageKey, String(m));
+                deps.storage.setItem(soundModeStorageKey, next);
             }
             catch {
                 // The choice holds for this visit only.
