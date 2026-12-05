@@ -67,5 +67,7 @@ export const clipManifest: Readonly<Record<ClipName, ClipInfo>> = {
  * @returns The URL the clip can be fetched from.
  */
 export function clipUrl(name: ClipName): string {
-    return new URL(`./clips/${clipManifest[name].file}`, import.meta.url).href;
+    // The literal `.mp3` makes Vite bundle only `./clips/*.mp3`, not the
+    // docs beside them; the test checks this matches `clipManifest`'s `file`.
+    return new URL(`./clips/${name}.mp3`, import.meta.url).href;
 }
