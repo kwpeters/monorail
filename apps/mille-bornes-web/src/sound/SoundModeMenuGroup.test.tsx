@@ -16,10 +16,21 @@ function show() {
 }
 
 
+const check = "✓";
+
+
 function checked(): string[] {
     return screen.getAllByRole("menuitemradio")
     .filter((r) => r.getAttribute("aria-checked") === "true")
-    .map((r) => r.textContent);
+    .map((r) => r.textContent.replace(check, ""));
+}
+
+
+// The radios that show a check mark.
+function withCheckMark(): string[] {
+    return screen.getAllByRole("menuitemradio")
+    .filter((r) => r.textContent.includes(check))
+    .map((r) => r.textContent.replace(check, ""));
 }
 
 
@@ -34,7 +45,9 @@ describe("SoundModeMenuGroup", () => {
     it("has three radios, out of the tab order, with the current mode checked", () => {
         show();
         const radios = screen.getAllByRole("menuitemradio");
-        expect(radios.map((r) => r.textContent)).toEqual(["\u{1F507}Muted", "\u{1F509}Subtle", "\u{1F50A}Full"]);
+        expect(radios.map((r) => r.textContent.replace(check, ""))).toEqual([
+            "\u{1F507}Muted", "\u{1F509}Subtle", "\u{1F50A}Full"
+        ]);
         expect(screen.getByRole("menuitemradio", { name: "Subtle" })).toBeInTheDocument();
         for (const radio of radios) {
             expect(radio).toHaveAttribute("tabindex", "-1");
@@ -55,6 +68,21 @@ describe("SoundModeMenuGroup", () => {
         await user.click(screen.getByRole("menuitemradio", { name: "Muted" }));
         expect(engine.mode).toBe("muted");
         expect(checked()).toEqual(["\u{1F507}Muted"]);
+    });
+
+
+    it("shows a hidden check mark in the checked radio only, and it moves on a press", async () => {
+        const user = userEvent.setup();
+        show();
+        const marks = (): Element[] => [...document.querySelectorAll("[role=menuitemradio] *")]
+        .filter((el) => el.textContent === check);
+        expect(withCheckMark()).toEqual(["\u{1F509}Subtle"]);
+        expect(marks()).toHaveLength(1);
+        expect(marks()[0]).toHaveAttribute("aria-hidden", "true");
+        expect(marks()[0]?.closest("[role=menuitemradio]")).toHaveAttribute("aria-checked", "true");
+        await user.click(screen.getByRole("menuitemradio", { name: "Full" }));
+        expect(withCheckMark()).toEqual(["\u{1F50A}Full"]);
+        expect(marks()).toHaveLength(1);
     });
 
 

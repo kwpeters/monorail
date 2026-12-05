@@ -18,7 +18,7 @@ export interface SoundModeMenuGroupProps {
 
 /**
  * The sound mode as three radio rows (Muted, Subtle, Full) of the table menu,
- * the current one `aria-checked`.  A press sets the mode and leaves the menu
+ * the current one `aria-checked` and, for sighted users, marked with a check.  A press sets the mode and leaves the menu
  * open; it also counts as the first user gesture that unlocks audio.  The
  * rows are not in the tab order: the menu is one stop, and the arrow keys move
  * in it.
@@ -46,6 +46,9 @@ export function SoundModeMenuGroup(props: SoundModeMenuGroupProps): ReactElement
                 >
                     <span aria-hidden="true">{choice.icon}</span>
                     {choice.label}
+                    {mode === choice.mode ?
+                        <span aria-hidden="true" className="menu-check">{"✓"}</span> :
+                        null}
                 </button>
             ))}
         </div>

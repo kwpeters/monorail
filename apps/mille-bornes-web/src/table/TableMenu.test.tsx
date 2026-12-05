@@ -49,7 +49,8 @@ function items(): HTMLElement[] {
 
 
 function labels(): string[] {
-    return items().map((i) => i.textContent);
+    // The check mark of the current radio is decoration.
+    return items().map((i) => i.textContent.replace("✓", ""));
 }
 
 

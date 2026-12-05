@@ -912,6 +912,18 @@ svg {
     outline-offset: -3px;
 }
 
+/* The current radio: a check at the end of the row (it takes no height, and
+   the menu is wider than any row's content, so nothing moves), a heavier
+   name and a faint wash; the check keeps it from relying on colour. */
+.menu-item[aria-checked="true"] {
+    background: var(--color-bg);
+    font-weight: 800;
+}
+
+.menu-check {
+    margin-inline-start: auto;
+}
+
 .menu-item.danger {
     color: var(--color-danger);
 }
