@@ -1,5 +1,8 @@
 import { vi, type Mock } from "vitest";
-import type { AudioContextLike, AudioEngine, StorageLike } from "../sound/audioEngine.mjs";
+import type {
+    AudioBufferLike, AudioContextLike, AudioEngine, StorageLike
+} from "../sound/audioEngine.mjs";
+import { clipNames, clipUrl, type ClipName } from "../sound/clips.mjs";
 import type { SoundMode } from "../sound/soundMode.mjs";
 
 
@@ -19,6 +22,27 @@ export interface FakeOscillator {
 }
 
 
+/** One buffer source the fake context made, with what was asked of it. */
+export interface FakeBufferSource {
+    buffer:      AudioBufferLike | null;
+    loop:        boolean;
+    startedAt:   number[];
+    stoppedAt:   number[];
+    connected:   boolean;
+    disconnects: number;
+    onended:     (() => void) | null;
+}
+
+
+/**
+ * A clip the fake context decoded.  The fake "MP3" is as many bytes long as
+ * the clip lasts in milliseconds, so `duration` is its length / 1000.
+ */
+export interface FakeAudioBuffer extends AudioBufferLike {
+    readonly data: ArrayBuffer;
+}
+
+
 /** One envelope call made on a gain node's `gain` param. */
 export interface GainCall {
     kind:  "set" | "linear" | "exponential";
@@ -31,11 +55,15 @@ export interface GainCall {
 export interface FakeAudio {
     context:     AudioContextLike;
     oscillators: FakeOscillator[];
-    /** The gain nodes' envelope calls; one list per oscillator, in order. */
+    sources:     FakeBufferSource[];
+    /** The gain nodes' envelope calls; one list per gain node, in order. */
     gains:       GainCall[][];
-    /** Makes every oscillator end, as the browser does once a sound is over. */
+    /** Makes every oscillator and source end, as the browser does once a
+     * sound is over. */
     endAll:      () => void;
     resume:      Mock<() => Promise<void>>;
+    /** What `decodeAudioData` does (default: a `FakeAudioBuffer`). */
+    decode:      Mock<(data: ArrayBuffer) => Promise<AudioBufferLike>>;
     setState:    (state: string) => void;
 }
 
@@ -51,6 +79,10 @@ export function createFakeAudio(
     resume?: () => Promise<void>
 ): FakeAudio {
     const oscillators: FakeOscillator[] = [];
+    const sources: FakeBufferSource[] = [];
+    const decode = vi.fn((data: ArrayBuffer): Promise<AudioBufferLike> => {
+        return Promise.resolve<FakeAudioBuffer>({ duration: data.byteLength / 1000, data });
+    });
     let current = state;
     // Like a browser, it is running a moment after resume() is called.
     const resumeFn = vi.fn(resume ?? ((): Promise<void> => Promise.resolve().then(() => {
@@ -79,7 +111,48 @@ export function createFakeAudio(
         get state() {
             return current;
         },
-        resume:     () => resumeFn(),
+        resume:             () => resumeFn(),
+        decodeAudioData:    (data) => decode(data),
+        createBufferSource: () => {
+            const source: FakeBufferSource = {
+                buffer:      null,
+                loop:        false,
+                startedAt:   [],
+                stoppedAt:   [],
+                connected:   false,
+                disconnects: 0,
+                onended:     null
+            };
+            sources.push(source);
+            return {
+                get buffer() {
+                    return source.buffer;
+                },
+                set buffer(b: AudioBufferLike | null) {
+                    source.buffer = b;
+                },
+                get loop() {
+                    return source.loop;
+                },
+                set loop(l: boolean) {
+                    source.loop = l;
+                },
+                get onended() {
+                    return source.onended;
+                },
+                set onended(f: ((e: Event) => unknown) | null) {
+                    source.onended = f === null ? null : () => void f(new Event("ended"));
+                },
+                connect: () => {
+                    source.connected = true;
+                },
+                disconnect: () => {
+                    source.disconnects++;
+                },
+                start: (t = 0) => void source.startedAt.push(t),
+                stop:  (t = 0) => void source.stoppedAt.push(t)
+            };
+        },
         createGain: () => {
             const calls: GainCall[] = [];
             gains.push(calls);
@@ -129,9 +202,14 @@ export function createFakeAudio(
     return {
         context,
         oscillators,
+        sources,
         gains,
-        endAll:   () => oscillators.forEach((o) => o.onended?.()),
+        endAll: () => {
+            oscillators.forEach((o) => o.onended?.());
+            sources.forEach((s) => s.onended?.());
+        },
         resume:   resumeFn,
+        decode,
         setState: (s) => {
             current = s;
         }
@@ -160,6 +238,52 @@ export function createMemoryStorage(initial: Record<string, string> = {}): Memor
 }
 
 
+/** A fake `fetchClip` for the engine, and what was fetched. */
+export interface FakeClipFetch {
+    fetchClip: Mock<(url: string) => Promise<ArrayBuffer>>;
+    /** The clips asked for, in order. */
+    fetched:   () => ClipName[];
+    /** The clip a buffer from the fake context was decoded from. */
+    clipOf:    (buffer: AudioBufferLike | null) => ClipName | undefined;
+}
+
+
+/**
+ * Makes a fake `fetchClip` that serves every clip as a `FakeAudioBuffer`'s
+ * data, unless told to fail or never answer.
+ * @param options - The clips that `fail` or stay `pending`, and how many
+ * seconds each clip lasts (default 1)
+ * @returns The fake and a record of what was fetched
+ */
+export function createFakeClipFetch(options: {
+    fail?:      ReadonlyArray<ClipName>;
+    pending?:   ReadonlyArray<ClipName>;
+    durations?: Partial<Record<ClipName, number>>;
+} = {}): FakeClipFetch {
+    const byUrl = new Map(clipNames.map((name) => [clipUrl(name), name]));
+    const served = new Map<ArrayBuffer, ClipName>();
+    const fetchClip = vi.fn((url: string): Promise<ArrayBuffer> => {
+        const name = byUrl.get(url);
+        if (name === undefined || options.fail?.includes(name)) {
+            return Promise.reject(new Error(`404 ${url}`));
+        }
+        if (options.pending?.includes(name)) {
+            return new Promise(() => {
+                // Never answers.
+            });
+        }
+        const data = new ArrayBuffer(Math.round((options.durations?.[name] ?? 1) * 1000));
+        served.set(data, name);
+        return Promise.resolve(data);
+    });
+    return {
+        fetchClip,
+        fetched: () => fetchClip.mock.calls.map(([url]) => byUrl.get(url)!),
+        clipOf:  (buffer) => buffer === null ? undefined : served.get((buffer as FakeAudioBuffer).data)
+    };
+}
+
+
 /** An engine that only records what is played. */
 export interface FakeEngine extends AudioEngine {
     played:  Mock<(name: string) => void>;
@@ -179,9 +303,12 @@ export function createFakeEngine(initialMode: SoundMode = "subtle"): FakeEngine 
     return {
         played,
         unlocks,
-        unlock:   unlocks,
-        play:     played,
-        unlocked: false,
+        unlock:     unlocks,
+        play:       played,
+        stop:       () => undefined,
+        durationMs: () => 0,
+        preload:    () => undefined,
+        unlocked:   false,
         get mode() {
             return mode;
         },

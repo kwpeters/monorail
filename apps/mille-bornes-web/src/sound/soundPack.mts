@@ -330,20 +330,6 @@ function fullSoundsFor(event: GameEvent, view: PlayerView): ReadonlyArray<Playab
 export function soundsFor(
     event: GameEvent,
     view: PlayerView,
-    mode?: "muted" | "subtle"
-): ReadonlyArray<SoundName>;
-
-
-export function soundsFor(
-    event: GameEvent,
-    view: PlayerView,
-    mode: SoundMode
-): ReadonlyArray<PlayableSoundName>;
-
-
-export function soundsFor(
-    event: GameEvent,
-    view: PlayerView,
     mode: SoundMode = "subtle"
 ): ReadonlyArray<PlayableSoundName> {
     switch (mode) {
