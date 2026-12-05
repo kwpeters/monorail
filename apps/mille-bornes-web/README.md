@@ -157,8 +157,10 @@ in its folder under `test-results/`;
   Replace it to draw cards another way.
 - **Sounds:** `soundPack` in `src/sound/soundPack.mts` maps each named sound
   to a small Web Audio recipe (the Subtle sounds).
-  `src/sound/clips.mts` maps the sounds of Full mode to recorded clips.
-  Change a recipe or a clip's entry there,
+  `src/sound/fullPack.mts` maps the sounds of Full mode to recorded clips,
+  with their fallbacks.
+  `src/sound/clips.mts` lists the clips (names, files and gains).
+  Change a recipe or a sound's entry in those files,
   or add a clip to `src/sound/clips/` and list it in `clips.mts`
   (and in `CREDITS.md`).
 

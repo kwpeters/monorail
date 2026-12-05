@@ -129,7 +129,7 @@ export function useSound(): (
             let at = slot * staggerMs;
             try {
                 // The winners' cadence waits for the fanfare to finish.
-                if (sounds.includes("gameOver") && raceWonAt !== undefined) {
+                if (mode === "full" && sounds.includes("gameOver") && raceWonAt !== undefined) {
                     at = Math.max(at, raceWonAt + engine.durationMs("raceWon"));
                 }
             }

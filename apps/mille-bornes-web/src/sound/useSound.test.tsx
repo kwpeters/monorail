@@ -231,6 +231,23 @@ describe("useSound", () => {
     });
 
 
+    it("in subtle the winners of the final race still hear the cadence one slot after raceWon",
+       async () => {
+           const engine = createFakeEngine("subtle");
+           engine.durationMs.mockReturnValue(7500);
+           const { result } = renderHook(() => useSound(), {
+               wrapper: ({ children }: { children: ReactNode }) => (
+                   <AudioEngineContext.Provider value={engine}>{children}</AudioEngineContext.Provider>
+               )
+           });
+           result.current(annsFinale, annsEndView);
+           await advance(0);
+           expect(engine.played.mock.calls).toEqual([["raceWon"]]);
+           await advance(staggerMs);
+           expect(engine.played.mock.calls).toEqual([["raceWon"], ["gameOver"]]);
+       });
+
+
     describe("full mode", () => {
 
         // Calls the hook's function directly, with the engine in Full mode.
