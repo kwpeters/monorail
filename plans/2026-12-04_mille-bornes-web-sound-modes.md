@@ -1,6 +1,6 @@
 # Mille Bornes web: three sound modes (Muted, Subtle, Full)
 
-Status: design, awaiting approval.
+Status: done.
 
 ## Intent
 

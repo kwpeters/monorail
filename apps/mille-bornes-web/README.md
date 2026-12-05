@@ -61,6 +61,28 @@ and so does the ❓ button (named **What's this?**),
 which is there once a card is picked up
 but shows only when a keyboard focuses it.
 
+## Sound
+
+The sound has three modes, remembered between visits.
+The player picks one with the **Sound** button in the header of the other screens,
+which cycles through them,
+or with the **Muted**, **Subtle** and **Full** rows of the table's **Menu**.
+
+- **Muted:** no sound.
+- **Subtle:** short synthesized sounds, made with Web Audio.
+  It is the default.
+- **Full:** recorded clips for most events;
+  an event with no clip keeps its synthesized sound,
+  and so does one whose clip fails to load.
+
+The clips are in `src/sound/clips/` (one mono MP3 each).
+They are all CC0 (public domain),
+and `src/sound/clips/CREDITS.md` names the author and source page of each.
+Vite bundles them,
+and the app fetches them only in Full mode,
+after the first tap has unlocked the audio.
+In Subtle and Muted nothing is downloaded.
+
 ## Development
 
 Start the game server in one terminal
@@ -134,15 +156,17 @@ in its folder under `test-results/`;
   that maps a card to its emoji, label and help sentence.
   Replace it to draw cards another way.
 - **Sounds:** `soundPack` in `src/sound/soundPack.mts` maps each named sound
-  to a small Web Audio recipe.
-  Change a recipe, or replace it with a recorded clip.
+  to a small Web Audio recipe (the Subtle sounds).
+  `src/sound/clips.mts` maps the sounds of Full mode to recorded clips.
+  Change a recipe or a clip's entry there,
+  or add a clip to `src/sound/clips/` and list it in `clips.mts`
+  (and in `CREDITS.md`).
 
 ## Known gaps
 
 - Phones are not kept awake during a game (deferred by the owner).
   A phone that locks reconnects when it wakes
   and shows the game as it is then.
-- The synthesized sounds have not been judged by the owner yet.
 - On an iPhone, the ring/silent switch normally silences web audio.
   The app asks iOS for a playback audio session,
   so sounds play even in silent mode on newer iPhones
