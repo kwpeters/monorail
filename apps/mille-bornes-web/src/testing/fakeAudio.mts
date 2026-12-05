@@ -286,8 +286,13 @@ export function createFakeClipFetch(options: {
 
 /** An engine that only records what is played. */
 export interface FakeEngine extends AudioEngine {
-    played:  Mock<(name: string) => void>;
-    unlocks: Mock<() => void>;
+    played:     Mock<(name: string) => void>;
+    unlocks:    Mock<() => void>;
+    /** Records each sound stopped. */
+    stop:       Mock<AudioEngine["stop"]>;
+    /** Returns 0 unless told otherwise with `mockReturnValue`. */
+    durationMs: Mock<AudioEngine["durationMs"]>;
+    preload:    Mock<AudioEngine["preload"]>;
 }
 
 
@@ -305,9 +310,9 @@ export function createFakeEngine(initialMode: SoundMode = "subtle"): FakeEngine 
         unlocks,
         unlock:     unlocks,
         play:       played,
-        stop:       () => undefined,
-        durationMs: () => 0,
-        preload:    () => undefined,
+        stop:       vi.fn<AudioEngine["stop"]>(),
+        durationMs: vi.fn<AudioEngine["durationMs"]>(() => 0),
+        preload:    vi.fn<AudioEngine["preload"]>(),
         unlocked:   false,
         get mode() {
             return mode;

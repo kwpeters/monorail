@@ -3,7 +3,7 @@ import type { GameEvent } from "@repo/mille-bornes-core/events";
 import type { PlayerView } from "@repo/mille-bornes-core/view";
 import { createContext, useCallback, useContext, useEffect, useRef } from "react";
 import { createAudioEngine, type AudioEngine } from "./audioEngine.mjs";
-import { soundsFor, vibrationFor } from "./soundPack.mjs";
+import { soundsFor, stopsFor, vibrationFor } from "./soundPack.mjs";
 
 
 /** How long after one event's sound the next event's sound starts. */
@@ -50,12 +50,18 @@ function vibrate(pattern: ReadonlyArray<number>): void {
 
 /**
  * Makes the function that plays a batch's sounds and vibration, to pass to
- * `useAnimator` as `onBatchStart` so they line up with the motion.  Each
+ * `useAnimator` as `onBatchStart` so they line up with the motion.  The
+ * sounds follow the engine's mode at the moment the batch starts.  Each
  * event of the batch sounds a `staggerMs` after the one before (events that
  * are silent for this viewer take no slot), and those still waiting are
- * cancelled on unmount.  Nothing plays for a reconnect snapshot, because it
- * brings no batch, nor for a batch the animator skipped (a backlog after a
- * phone woke up would otherwise sound all at once).  Vibration follows the mute choice and needs
+ * cancelled on unmount, which also stops the hazard window's clock.  In Full
+ * mode an event also stops the sounds it cuts short (the clock, when the
+ * hazard lands or is countered), a hazard that landed at once sounds its
+ * landing but starts no clock, and the game-over cadence waits for the
+ * race-won fanfare to finish (only the winners hear both).  Nothing plays
+ * for a reconnect snapshot, because it brings no batch, nor for a batch the
+ * animator skipped (a backlog after a phone woke up would otherwise sound
+ * all at once).  Vibration buzzes unless the mode is Muted and needs
  * `navigator.vibrate`.  Never throws.
  * @returns A stable `onBatchStart(events, view)`
  */
@@ -72,32 +78,45 @@ export function useSound(): (
         return () => {
             pending.forEach((id) => window.clearTimeout(id));
             pending.clear();
+            // A clock still ticking must not outlive the screen.
+            try {
+                engine.stop("windowClock");
+            }
+            catch {
+                // Sound is an enhancement: a failure loses only itself.
+            }
         };
-    }, []);
+    }, [engine]);
 
     return useCallback((events, view, skipped = false) => {
         if (skipped) {
             return;
         }
+        const { mode } = engine;
         let slot = 0;
-        // A hazard that lands in its own batch opened no window: it sounds
-        // once, and nothing alerts the hit team to a window.
+        // When (ms after the batch starts) the race-won fanfare sounds.
+        let raceWonAt: number | undefined;
+        // A hazard that lands in its own batch opened no window: Subtle
+        // sounds it once and alerts nobody; Full sounds the landing too, but
+        // starts no clock.
         const landedAtOnce = events.some((e) => e.type === "HazardPlayed") &&
             events.some((e) => e.type === "HazardLanded");
         for (const event of events) {
-            if (landedAtOnce && event.type === "HazardLanded") {
+            if (landedAtOnce && mode !== "full" && event.type === "HazardLanded") {
                 continue;
             }
-            const sounds = soundsFor(event, view)
-            .filter((name) => !(landedAtOnce && name === "windowAlert"));
+            const sounds = soundsFor(event, view, mode)
+            .filter((name) => !(landedAtOnce && (name === "windowAlert" || name === "windowClock")));
+            const stops = stopsFor(event, view, mode);
             const buzz = landedAtOnce && event.type === "HazardPlayed" ?
                 NoneOption.get() :
                 vibrationFor(event, view);
-            if (sounds.length === 0 && buzz.isNone) {
+            if (sounds.length === 0 && stops.length === 0 && buzz.isNone) {
                 continue;
             }
             const run = (): void => {
                 try {
+                    stops.forEach((name) => engine.stop(name));
                     sounds.forEach((name) => engine.play(name));
                     if (buzz.isSome && !engine.muted) {
                         vibrate(buzz.value);
@@ -107,14 +126,27 @@ export function useSound(): (
                     // Sound is an enhancement: a failure loses only itself.
                 }
             };
-            if (slot === 0) {
+            let at = slot * staggerMs;
+            try {
+                // The winners' cadence waits for the fanfare to finish.
+                if (sounds.includes("gameOver") && raceWonAt !== undefined) {
+                    at = Math.max(at, raceWonAt + engine.durationMs("raceWon"));
+                }
+            }
+            catch {
+                // No duration, no wait.
+            }
+            if (sounds.includes("raceWon")) {
+                raceWonAt = at;
+            }
+            if (at === 0) {
                 run();
             }
             else {
                 const id = window.setTimeout(() => {
                     timers.current.delete(id);
                     run();
-                }, slot * staggerMs);
+                }, at);
                 timers.current.add(id);
             }
             slot++;

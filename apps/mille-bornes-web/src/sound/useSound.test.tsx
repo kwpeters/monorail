@@ -1,11 +1,13 @@
-import { applyPlayerCommand } from "@repo/mille-bornes-core/engine";
+import { applyPlayerCommand, applySystemCommand } from "@repo/mille-bornes-core/engine";
 import { eventsFor, viewFor } from "@repo/mille-bornes-core/view";
 import { act, renderHook } from "@testing-library/react";
 import { StrictMode, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useAnimator } from "../animation/useAnimator.js";
 import type { EventBatch } from "../state/screenStore.mjs";
-import { annId, bobId, midRace, play, stopAlreadyAnswered } from "../testing/engineBatches.mjs";
+import {
+    annId, bobId, extensionOffer, midRace, play, stopAlreadyAnswered, viewOf
+} from "../testing/engineBatches.mjs";
 import { createFakeEngine, type FakeEngine } from "../testing/fakeAudio.mjs";
 import { team } from "../testing/viewFixtures.mjs";
 import { AudioEngineContext, staggerMs, useSound } from "./useSound.js";
@@ -33,6 +35,27 @@ const instantHit = applyPlayerCommand(
 ).throwIfFailed();
 const instantBobsView = viewFor(instantHit.game, bobId).throwIfFailed();
 const instantBatch: EventBatch = { id: 5, events: eventsFor(bobId, instantHit.events) };
+
+
+// The window closes: the hazard lands on Bob's team.
+const landed = eventsFor(
+    bobId, applySystemCommand(hit.game, { type: "CloseHazardWindow" }).throwIfFailed().events
+);
+
+// Bob answers Ann's Stop with his Coup Fourre.
+const counter = eventsFor(
+    bobId,
+    applyPlayerCommand(hit.game, bobId, { type: "CoupFourre", card: "Right of Way" })
+    .throwIfFailed().events
+);
+
+// Ann ends the race, and with it a Quick game.
+const quick = { ...extensionOffer, config: { ...extensionOffer.config, length: "Quick" as const } };
+const finale = applyPlayerCommand(quick, annId, { type: "DeclineExtension" }).throwIfFailed().events;
+const annsFinale = eventsFor(annId, finale);
+const bobsFinale = eventsFor(bobId, finale);
+const annsEndView = viewOf(extensionOffer, "Ann");
+const bobsEndView = viewOf(extensionOffer, "Bob");
 
 
 interface Props {
@@ -205,6 +228,143 @@ describe("useSound", () => {
         rerender({ pending: [batch] });
         await expect(advance(5000)).resolves.toBeUndefined();
         expect(engine.played).toHaveBeenCalledTimes(3);
+    });
+
+
+    describe("full mode", () => {
+
+        // Calls the hook's function directly, with the engine in Full mode.
+        function direct() {
+            const engine = createFakeEngine("full");
+            const { result, unmount } = renderHook(() => useSound(), {
+                wrapper: ({ children }: { children: ReactNode }) => (
+                    <AudioEngineContext.Provider value={engine}>{children}</AudioEngineContext.Provider>
+                )
+            });
+            return { engine, start: result.current, unmount };
+        }
+
+
+        it("plays the full names for an event in order, one slot apart", async () => {
+            const { engine, start } = direct();
+            start(batch.events, view);
+            await advance(0);
+            expect(engine.played.mock.calls).toEqual([["cardPlace"], ["drive"]]);
+            await advance(staggerMs);
+            expect(engine.played.mock.calls.at(-1)).toEqual(["yourTurn"]);
+            await advance(staggerMs);
+            expect(engine.played.mock.calls.flat()).toEqual([
+                "cardPlace", "drive", "yourTurn", "cardSlide"
+            ]);
+            expect(engine.stop).not.toHaveBeenCalled();
+        });
+
+
+        it("a hazard against the viewer's team starts the clock; the landing stops it and " +
+            "sounds the hazard's own sound", async () => {
+            const { engine, start } = direct();
+            start(hitBatch.events, bobsView);
+            await advance(5000);
+            expect(engine.played.mock.calls.flat()).toEqual(["cardPlace", "windowClock"]);
+            expect(engine.stop).not.toHaveBeenCalled();
+            engine.played.mockClear();
+            start(landed, bobsView);
+            await advance(5000);
+            expect(engine.stop.mock.calls).toEqual([["windowClock"]]);
+            expect(engine.played.mock.calls.flat()).toEqual(["screech", "yourTurn", "cardSlide"]);
+        });
+
+
+        it("a Coup Fourre stops the clock and no hazard sound plays", async () => {
+            const { engine, start } = direct();
+            start(counter, bobsView);
+            await advance(5000);
+            expect(engine.stop.mock.calls).toEqual([["windowClock"]]);
+            const names = engine.played.mock.calls.flat();
+            expect(names).toContain("coupFourre");
+            expect(names).not.toContain("screech");
+            expect(names).not.toContain("hazard");
+        });
+
+
+        it("a hazard that lands at once sounds cardPlace then the hazard sound and no clock",
+           async () => {
+               const { engine, start } = direct();
+               start(instantBatch.events, instantBobsView);
+               await advance(0);
+               expect(engine.played.mock.calls).toEqual([["cardPlace"]]);
+               await advance(staggerMs);
+               expect(engine.played.mock.calls).toEqual([["cardPlace"], ["screech"]]);
+               await advance(5000);
+               expect(engine.played.mock.calls.flat()).not.toContain("windowClock");
+           });
+
+
+        it("winners of the final race hear the cadence only after raceWon's duration",
+           async () => {
+               const { engine, start } = direct();
+               engine.durationMs.mockReturnValue(7500);
+               start(annsFinale, annsEndView);
+               await advance(7499);
+               expect(engine.played.mock.calls).toEqual([["raceWon"]]);
+               expect(engine.durationMs).toHaveBeenCalledWith("raceWon");
+               await advance(1);
+               expect(engine.played.mock.calls).toEqual([["raceWon"], ["gameOver"]]);
+           });
+
+
+        it("everyone else hears the cadence in its own slot", async () => {
+            const { engine, start } = direct();
+            engine.durationMs.mockReturnValue(7500);
+            start(bobsFinale, bobsEndView);
+            await advance(0);
+            expect(engine.played.mock.calls).toEqual([["gameOver"]]);
+        });
+
+
+        it("unmounting stops the clock", () => {
+            const { engine, unmount } = direct();
+            expect(engine.stop).not.toHaveBeenCalled();
+            unmount();
+            expect(engine.stop).toHaveBeenCalledWith("windowClock");
+        });
+
+
+        it("a skipped batch plays nothing in full", async () => {
+            const { engine, start } = direct();
+            start(hitBatch.events, bobsView, true);
+            await advance(5000);
+            expect(engine.played).not.toHaveBeenCalled();
+            expect(engine.stop).not.toHaveBeenCalled();
+        });
+
+
+        it("a reconnect snapshot with no batch plays nothing in full", async () => {
+            const { engine, rerender } = setup([], { engine: createFakeEngine("full") });
+            rerender({ pending: [] });
+            await advance(5000);
+            expect(engine.played).not.toHaveBeenCalled();
+            expect(engine.stop).not.toHaveBeenCalled();
+        });
+
+
+        it("vibration is the same in subtle and full, and absent when muted", async () => {
+            const buzzes = async (mode: "subtle" | "full" | "muted"): Promise<unknown[]> => {
+                const vibrate = vi.fn(() => true);
+                setVibrate(vibrate);
+                const { unmount } = setup([batch], { engine: createFakeEngine(mode) });
+                const hits = setup([hitBatch], { engine: createFakeEngine(mode), view: bobsView });
+                await advance(5000);
+                unmount();
+                hits.unmount();
+                return vibrate.mock.calls;
+            };
+            const subtle = await buzzes("subtle");
+            expect(subtle).toEqual([[[120, 80, 120]], [[60]]]);
+            expect(await buzzes("full")).toEqual(subtle);
+            expect(await buzzes("muted")).toEqual([]);
+        });
+
     });
 
 
