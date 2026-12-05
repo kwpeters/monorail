@@ -36,28 +36,24 @@ describe("TeamRow", () => {
 
     describe("the team name and miles", () => {
 
-        it("names the team by its number only; the players are the pills", () => {
-            setup(viewForSeats(4, { viewer: 1 }), 0);
+        it("names the team on a nameplate beside the dial", () => {
+            setup(viewForSeats(4), 1);
             const heading = screen.getByRole("heading", { level: 2 });
-            expect(heading).toHaveTextContent(/^Team 1$/);
+            expect(heading).toHaveTextContent(/^Team 2$/);
+            expect(screen.getByRole("progressbar").contains(heading)).toBe(false);
+            expect(screen.getByRole("region", { name: "Team 2" })).toBeInTheDocument();
+        });
+
+
+        it("has no row for the number and no separate progress bar row", () => {
+            const { container } = setup(viewForSeats(4, { viewer: 1 }), 0);
+            expect(container.querySelector(".team-head")).toBeNull();
+            expect(container.querySelector(".bar")).toBeNull();
+            expect(screen.getAllByRole("progressbar")).toHaveLength(1);
+            const body = container.querySelector(".team-body")!;
+            expect(body.firstElementChild).toBe(screen.getByRole("list", { name: "Players" }));
             expect(within(screen.getByRole("list", { name: "Players" })).getAllByRole("listitem"))
             .toHaveLength(2);
-        });
-
-
-        it("shows just the number, and reads it out as Team N", () => {
-            setup(viewForSeats(4), 1);
-            const heading = screen.getByRole("heading", { level: 2, name: "Team 2" });
-            expect(within(heading).getByText("Team")).toHaveClass("visually-hidden");
-            expect(heading.lastChild?.textContent).toBe("2");
-        });
-
-
-        it("has the players on the same row as the number", () => {
-            setup(viewForSeats(4, { viewer: 1 }), 0);
-            const head = screen.getByRole("heading", { level: 2 }).parentElement!;
-            expect(head).toHaveClass("team-head");
-            expect(within(head).getByRole("list", { name: "Players" })).toBeInTheDocument();
         });
 
 
@@ -278,7 +274,7 @@ describe("TeamRow", () => {
         it("anchors the lane's card slot and each player's name chip", () => {
             const view = viewForSeats(4);
             const { container } = setup(view, 0);
-            expect(container.querySelector(".miles")).toHaveAttribute("data-anim-anchor", "team-0-card");
+            expect(container.querySelector(".gauge")).toHaveAttribute("data-anim-anchor", "team-0-card");
             for (const name of ["Ann", "Cy"]) {
                 expect(screen.getByText(name).closest("li"))
                 .toHaveAttribute("data-anim-anchor", `seat-${idOf(view, name)}`);

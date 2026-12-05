@@ -573,23 +573,124 @@ svg {
     box-shadow: 0 0 0 2px #b2f2bb;
 }
 
-.miles {
+/*
+ * The team's gauge: a dial that sweeps 240 degrees from 8:00 over the top to
+ * 4:00, filling with --p, the percent of the trip.  The marks (notches, start,
+ * finish) are each laid at the top of the dial and rotated about its centre.
+ */
+.gauge-box {
+    position: relative;
+    flex-shrink: 0;
+    inline-size: 4rem;
+    block-size: 4rem;
+}
+
+.gauge {
+    position: absolute;
+    inset: 0;
+}
+
+/* The linter does not know the custom properties --p and --a, set per element. */
+/* eslint-disable css/no-invalid-properties */
+.gauge-arc {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: conic-gradient(
+        from 240deg,
+        #1e7a34 0 calc(var(--p) * 2.4deg),
+        #dee2e6 0 240deg,
+        transparent 0
+    );
+}
+
+/* The disc that leaves only a 7px ring. */
+.gauge-arc::before {
+    content: "";
+    position: absolute;
+    inset: 7px;
+    border-radius: 50%;
+    background: var(--color-surface);
+}
+
+/* A white notch for every 100 miles. */
+.gauge-tick {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    inline-size: 2px;
+    block-size: 7px;
+    margin-inline-start: -1px;
+    background: #ffffff;
+    transform-origin: 50% 2rem;
+    transform: rotate(var(--a));
+}
+/* eslint-enable css/no-invalid-properties */
+
+.gauge-start,
+.gauge-finish {
+    position: absolute;
+    top: -1px;
+    left: 50%;
+    transform-origin: 50% calc(2rem + 1px);
+}
+
+.gauge-start {
+    inline-size: 2px;
+    block-size: 9px;
+    margin-inline-start: -1px;
+    background: #212529;
+    transform: rotate(240deg);
+}
+
+/* The checkered finish line at 4:00. */
+.gauge-finish {
+    inline-size: 9px;
+    block-size: 9px;
+    margin-inline-start: -4.5px;
+    background: repeating-conic-gradient(#212529 0 25%, #ffffff 0 50%) 0 0 / 4.5px 4.5px;
+    outline: 1px solid #212529;
+    transform: rotate(120deg);
+}
+
+.gauge-read {
+    position: absolute;
+    inset: 0;
     display: flex;
     flex-direction: column;
-    flex-shrink: 0;
     align-items: center;
-    inline-size: 4rem;
+    justify-content: center;
+    padding-block-end: 9px;
     line-height: 1;
 }
 
 .miles-number {
-    font-size: 1.5rem;
+    font-size: 1.05rem;
     font-weight: 700;
 }
 
 .miles-of {
     color: var(--color-text-soft);
-    font-size: 0.75rem;
+    font-size: 0.625rem;
+}
+
+/* The nameplate, in the open gap at the bottom of the dial. */
+.team-name {
+    position: absolute;
+    bottom: 1px;
+    left: 50%;
+    margin: 0;
+    padding: 0 5px;
+    border-radius: 3px;
+    background: #212529;
+    color: #ffffff;
+    font-size: 0.625rem;
+    font-weight: 800;
+    letter-spacing: 0.14em;
+    line-height: 1.1;
+    text-transform: uppercase;
+    transform: translateX(-50%);
+    white-space: nowrap;
 }
 
 .team-body {
@@ -598,40 +699,6 @@ svg {
     flex-direction: column;
     gap: var(--space-1);
     min-inline-size: 0;
-}
-
-/* The team's number and its players share one row. */
-.team-head {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    min-inline-size: 0;
-}
-
-.team-name {
-    flex-shrink: 0;
-    margin: 0;
-    font-size: 1.25rem;
-    line-height: 1.2;
-}
-
-.team-head .players {
-    flex: 1;
-    min-inline-size: 0;
-}
-
-.bar {
-    overflow: hidden;
-    block-size: 0.5rem;
-    border-radius: 0.25rem;
-    background: #e9ecef;
-}
-
-.bar > i {
-    display: block;
-    block-size: 100%;
-    background: #1e7a34;
-    transform-origin: left;
 }
 
 .players,
@@ -1138,8 +1205,13 @@ button.pile {
     outline-offset: -3px;
 }
 
+/* As big as the gauge it covers, so nothing of the dial shows around it. */
 .lane-target-label {
+    display: flex;
+    align-items: center;
+    justify-content: center;
     inline-size: 4rem;
+    min-block-size: 4rem;
     padding: var(--space-1);
     border: 2px solid var(--color-accent);
     border-radius: 0.5rem;
